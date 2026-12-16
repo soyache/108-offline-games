@@ -207,7 +207,7 @@ struct BattleshipPlacementView: View {
     var body: some View {
         VStack(spacing: 14) {
             Text("Tu flota")
-                .font(Theme.titleFont(22))
+                .font(Theme.titleFont(20))
                 .foregroundStyle(.white)
             BattleshipSeaView(
                 grid: game.grids[player],
@@ -323,9 +323,10 @@ struct BattleshipSeaView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(revealShips ? "Tu flota" : "Mar rival")
-        .accessibilityValue("\(grid.shipsAfloat) barcos a flote")
+        .boardAccessibility("\(onTap == nil ? "Tu flota" : "Mar rival"), \(grid.shipsAfloat) barcos a flote", rows: n, columns: n) { cell in
+            if grid.shots.contains(cell) { return grid.shipIndex(at: cell) == nil ? "agua" : "tocado" }
+            return revealShips && grid.shipIndex(at: cell) != nil ? "barco" : "sin disparar"
+        } action: { onTap?($0) }
     }
 
     private func draw(_ ctx: inout GraphicsContext, cell: CGFloat) {
