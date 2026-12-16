@@ -244,7 +244,7 @@ struct BattleshipBattleView: View {
             let wide = w > h * 1.25
             // Lados fijos: si no, el mar rival se quedaba con todo y tu flota desaparecía.
             let labels: CGFloat = 24
-            let fleet = max(0, wide ? min(w * 0.36, h - labels) : min(w, (h - labels * 2 - 12) * 0.34))
+            let fleet = max(0, wide ? min(w * 0.36, h - labels) : min(w, (h - labels * 2 - 12) * (h < 520 ? 0.25 : 0.34)))
             let sea = max(0, wide ? min(w - fleet - 16, h - labels) : min(w, h - labels * 2 - 12 - fleet))
             let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: 16))
