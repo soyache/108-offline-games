@@ -192,9 +192,12 @@ final class LightCyclesGame {
             ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: cell * 0.62, lineCap: .square, lineJoin: .miter))
             // Cabeza
             let h = center(b.heads[i])
-            let r = cell * (b.crashed[i] ? 1.1 : 0.45)
+            let r = cell * (b.crashed[i] ? 1.1 : 0.55)
             let crashColor = Int(now.timeIntervalSinceReferenceDate * 10) % 2 == 0 ? Arcade.yellow : Arcade.red
-            ctx.fill(Path(CGRect(x: h.x - r, y: h.y - r, width: r * 2, height: r * 2)), with: .color(b.crashed[i] ? crashColor : .white))
+            ctx.fill(Path(CGRect(x: h.x - r, y: h.y - r, width: r * 2, height: r * 2)), with: .color(b.crashed[i] ? crashColor : color))
+            // Cabeza del color de su dueño con centro blanco: se sabe de quién es desde la cuenta regresiva.
+            let eye = cell * 0.24
+            if !b.crashed[i] { ctx.fill(Path(CGRect(x: h.x - eye, y: h.y - eye, width: eye * 2, height: eye * 2)), with: .color(.white)) }
         }
     }
 
@@ -208,7 +211,7 @@ final class LightCyclesGame {
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: textRotation(i))
             let name = players[i].name
-            c.arcadeText("\(name)  \(points[i]) – \(points[1 - i])", size: 17, color: players[i].color, at: CGPoint(x: 0, y: W * 0.36))
+            c.arcadeText("\(name)  \(points[i]) – \(points[1 - i])", size: 17, color: players[i].color, at: CGPoint(x: 0, y: min(W * 0.36, L * 0.2)))
             if let msg = message(for: i, now: now) {
                 c.arcadeText(msg, size: min(50, W * 0.1), at: .zero)
             }
