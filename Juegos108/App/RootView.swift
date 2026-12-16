@@ -31,17 +31,14 @@ struct RootView: View {
             let wide = proxy.size.width > proxy.size.height * 1.1
             let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
-                TabView(selection: $section) {
-                    Tab(value: Section.games) {
-                        CatalogView(path: $catalogPath).toolbarVisibility(.hidden, for: .tabBar)
-                    }
-                    Tab(value: Section.players) {
-                        ProfilesView(path: $profilePath).toolbarVisibility(.hidden, for: .tabBar)
-                    }
-                    Tab(value: Section.history) {
-                        HistoryView().toolbarVisibility(.hidden, for: .tabBar)
+                Group {
+                    switch section {
+                    case .games: CatalogView(path: $catalogPath)
+                    case .players: ProfilesView(path: $profilePath)
+                    case .history: HistoryView()
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if showsNav {
                     nav(wide: wide)
                 }

@@ -36,10 +36,19 @@ Las líneas de televisor (`.scanlines()`) ya las ponen la app y `GameHostView`: 
 ## Cómo usar `.pixelated`
 
 ```swift
-ZStack {
-    Canvas { ctx, size in engine.draw(&ctx, size: size) }
-        .pixelated(3)                       // solo el dibujo
-    Text("\(puntos)").font(Arcade.font(33)) // los textos van por fuera, nítidos
+// Juego en tiempo real: dos Canvas dentro del mismo TimelineView (ver Games/Pong/PongView.swift).
+TimelineView(.animation(paused: !session.isRunning)) { timeline in
+    ZStack {
+        Canvas { ctx, size in
+            engine.step(now: timeline.date, size: size)
+            engine.draw(ctx, size: size)          // formas
+        }
+        .pixelated(4)
+        Canvas { [date = timeline.date] ctx, size in
+            _ = date                              // para que se redibuje en cada cuadro
+            engine.drawText(ctx, size: size)      // textos nítidos: ctx.arcadeText("GOL", size: 33, at: p)
+        }
+    }
 }
 ```
 

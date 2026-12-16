@@ -39,6 +39,13 @@ enum Arcade {
     static let body = Font.system(.subheadline, design: .monospaced).weight(.medium)
 }
 
+extension GraphicsContext {
+    /// Texto de píxeles dentro de un `Canvas`.
+    func arcadeText(_ text: String, size: CGFloat, color: Color = .white, at point: CGPoint, anchor: UnitPoint = .center) {
+        draw(Text(text).font(Arcade.font(size)).foregroundStyle(color), at: point, anchor: anchor)
+    }
+}
+
 extension View {
     /// Marco recto de un color sobre fondo negro.
     func arcadeFrame(_ color: Color = Arcade.blue, lineWidth: CGFloat = 3, fill: Color = .black) -> some View {
