@@ -183,6 +183,25 @@ struct TanksView: View {
                 }
                 .padding(.top, 4)
                 .padding(.bottom, 6)
+            } else if proxy.foldFrame == nil, proxy.size.width < 500 {
+                // Teléfono en vertical: marcador en un renglón para que el campo no quede chico.
+                VStack(spacing: 10) {
+                    TanksStrip(game: game, showsMessage: false)
+                        .frame(height: 44)
+                        .padding(.leading, 62)
+                        .padding(.trailing, 10)
+                    Text(game.message)
+                        .font(Arcade.font(17))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 10)
+                    battlefield
+                        .padding(.horizontal, 10)
+                    TanksControls(game: game)
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 8)
             } else {
                 // 0.56: en vertical los controles necesitan más de la mitad; con menos se desbordaban.
                 FoldAwareSplit(secondaryFraction: 0.56) {
@@ -216,11 +235,12 @@ struct TanksView: View {
 /// Marcador en un renglón: vida de cada quien a los lados y el aviso al centro.
 private struct TanksStrip: View {
     let game: TanksGame
+    var showsMessage = true
 
     var body: some View {
         HStack(spacing: 10) {
             side(0)
-            Text(game.message)
+            Text(showsMessage ? game.message : "VS")
                 .font(Arcade.font(17))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
