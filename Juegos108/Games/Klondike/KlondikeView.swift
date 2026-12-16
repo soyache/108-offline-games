@@ -158,7 +158,7 @@ final class KlondikeGame {
         let score = board.score + bonus
         Task {
             guard await session.wait(.milliseconds(1600)) else { return }
-            session.finishSolo(score: score)
+            session.finishSolo(score: score, level: level?.rawValue)
         }
     }
 
@@ -166,13 +166,14 @@ final class KlondikeGame {
         guard !isOver else { return }
         isOver = true
         endDate = .now
-        session.finishSolo(score: board.score)
+        session.finishSolo(score: board.score, level: level?.rawValue)
     }
 }
 
 struct KlondikeView: View {
     let session: GameSession
     @State private var game: KlondikeGame
+    @State private var confirmEnd = false
 
     init(session: GameSession) {
         self.session = session
@@ -185,7 +186,7 @@ struct KlondikeView: View {
                 withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
-            FoldAwareSplit(secondaryFraction: 0.3) {
+            FoldAwareSplit(secondaryFraction: 0.25) {
                 KlondikeTableView(game: game)
                     .padding(10)
             } secondary: {
@@ -196,7 +197,8 @@ struct KlondikeView: View {
                             ("Puntos", "\(game.board.score)"),
                             ("Tiempo", puzzleClock(game.elapsed(at: context.date))),
                             ("Jugadas", "\(game.board.moves)"),
-                        ]
+                        ],
+                        level: game.level
                     ) {
                         if game.level?.klondikeUndo ?? true {
                             PuzzleActionButton(title: "Deshacer", symbol: "arrow.uturn.backward", isEnabled: game.canUndo) {
@@ -204,12 +206,16 @@ struct KlondikeView: View {
                             }
                         }
                         PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
-                            game.finishNow()
+                            confirmEnd = true
                         }
                     }
                 }
             }
             .transition(.opacity)
+            .arcadeDialog(
+                "¿Terminar la partida?", isPresented: $confirmEnd,
+                message: "Se guarda tu puntaje de ahora.", confirm: "Terminar", cancel: "Seguir jugando"
+            ) { game.finishNow() }
         }
     }
 }
@@ -224,7 +230,8 @@ struct KlondikeTableView: View {
             let w = proxy.size.width, h = proxy.size.height
             let gap = max(4, w * 0.012)
             let cardW = min((w - gap * 8) / 7, (h - gap * 3) / 4.2)
-            let cardH = cardW * 1.4
+            // Si sobra alto (pantalla ancha), cartas más altas.
+            let cardH = min(cardW * 1.6, max(cardW * 1.4, (h - gap * 3) / 4.6))
             let left = (w - (cardW * 7 + gap * 6)) / 2
             let tableauTop = cardH + gap * 3
             let layout = KlondikeLayout(
@@ -350,8 +357,11 @@ struct KlondikeLayout {
             let col = board.tableau[c]
             let downs = col.filter { !$0.faceUp }.count
             let ups = max(0, col.count - downs - 1)
-            var downStep = cardH * 0.13
-            var upStep = cardH * 0.3
+            // Las columnas se abren si sobra alto y se aprietan si falta.
+            let base = CGFloat(downs) * cardH * 0.13 + CGFloat(ups) * cardH * 0.3
+            let open = base > 0 ? min(1.5, max(1, available / base)) : 1
+            var downStep = cardH * 0.13 * open
+            var upStep = cardH * 0.3 * open
             let needed = CGFloat(downs) * downStep + CGFloat(ups) * upStep
             if needed > available, needed > 0 {
                 let k = max(0.25, available / needed)
