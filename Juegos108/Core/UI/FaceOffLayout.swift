@@ -13,6 +13,8 @@ import SwiftUI
 struct FaceOffLayout<Panel: View, Scene: View>: View {
     /// Fracción del eje largo para la escena central.
     var sceneFraction: CGFloat = 0.3
+    /// Fracción en pantalla ancha, si conviene otra (los paneles quedan altos y angostos).
+    var wideSceneFraction: CGFloat? = nil
     @ViewBuilder var panel: (Int) -> Panel
     @ViewBuilder var scene: Scene
 
@@ -43,7 +45,7 @@ struct FaceOffLayout<Panel: View, Scene: View>: View {
                         .frame(height: panelH)
                 }
             } else {
-                let sceneW = proxy.size.width * sceneFraction
+                let sceneW = proxy.size.width * (wideSceneFraction ?? sceneFraction)
                 let panelW = (proxy.size.width - sceneW) / 2
                 HStack(spacing: 0) {
                     panel(0)

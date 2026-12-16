@@ -118,7 +118,7 @@ struct PenaltiesView: View {
     }
 
     var body: some View {
-        FaceOffLayout(sceneFraction: 0.32) { i in
+        FaceOffLayout(sceneFraction: 0.32, wideSceneFraction: 0.42) { i in
             PenaltiesPanel(game: game, player: i)
         } scene: {
             PenaltiesScene(game: game)
@@ -190,7 +190,7 @@ private struct PenaltiesPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(isKicker ? "Patea" : "Portero")
-                .font(Arcade.font(10))
+                .font(Arcade.font(13))
                 .foregroundStyle(me.color)
         }
     }
@@ -262,8 +262,9 @@ private struct PenaltiesGoalPicker: View {
 
     var body: some View {
         GeometryReader { proxy in
+            // En paneles altos y angostos el arco se estira para que cada zona se pueda tocar bien.
             let w = min(proxy.size.width, proxy.size.height * 2.4)
-            let h = w / 2.4
+            let h = min(proxy.size.height, max(w / 2.4, min(w, 150)))
             let cellW = w / 3, cellH = h / 2
             ZStack(alignment: .topLeading) {
                 // Red
@@ -341,7 +342,6 @@ private struct PenaltiesScene: View {
                 resultBanner
             }
             .rotationEffect(.degrees(facingTop ? 180 : 0))
-            
         }
         .padding(6)
         .accessibilityElement()
@@ -351,7 +351,11 @@ private struct PenaltiesScene: View {
     @ViewBuilder private var resultBanner: some View {
         if case .result(let r) = game.phase {
             Text(r == .goal ? "¡GOOOL!" : (r == .saved ? "¡ATAJADA!" : "¡AFUERA!"))
-                .font(Theme.titleFont(34))
+                .font(Theme.titleFont(33))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(8)
+                .background(.black)
                 .foregroundStyle(r == .goal ? Theme.accent : .white)
                 .transition(.identity)
         }
@@ -364,9 +368,14 @@ private struct PenaltiesScene: View {
 
     private func draw(_ ctx: GraphicsContext, size: CGSize) {
         let full = CGRect(origin: .zero, size: size)
+        // Escena angosta (Duo cerrado): arco casi de lado a lado y más alto.
+        let narrow = size.width < size.height
+        let goalW = min(size.width * (narrow ? 0.92 : 0.78), size.height * 1.5)
+        let goalH = goalW / (narrow ? 1.7 : 2.6)
+        let goal = CGRect(x: (size.width - goalW) / 2, y: size.height * (narrow ? 0.2 : 0.12), width: goalW, height: goalH)
         ctx.fill(Path(full), with: .color(Arcade.darkGreen))
         // Cielo negro detrás del arco
-        ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.12 + min(size.width * 0.78, size.height * 1.5) / 2.6)), with: .color(.black))
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: goal.maxY)), with: .color(.black))
         // Franjas de pasto
         for k in 0..<8 where k % 2 == 0 {
             let y = size.height * (0.45 + CGFloat(k) * 0.07)
@@ -374,9 +383,6 @@ private struct PenaltiesScene: View {
         }
 
         // Arco
-        let goalW = min(size.width * 0.78, size.height * 1.5)
-        let goalH = goalW / 2.6
-        let goal = CGRect(x: (size.width - goalW) / 2, y: size.height * 0.12, width: goalW, height: goalH)
         var net = Path()
         let step = max(12, goalW / 20)
         var x = goal.minX
