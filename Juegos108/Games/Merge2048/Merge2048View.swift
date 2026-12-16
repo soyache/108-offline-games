@@ -69,6 +69,7 @@ final class Merge2048Game {
 struct Merge2048View: View {
     let session: GameSession
     @State private var game: Merge2048Game
+    @State private var confirmEnd = false
 
     init(session: GameSession) {
         self.session = session
@@ -93,10 +94,14 @@ struct Merge2048View: View {
                     withAnimation(.linear(duration: 0.14)) { game.undo() }
                 }
                 PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
-                    game.finishNow()
+                    confirmEnd = true
                 }
             }
         }
+        .arcadeDialog(
+            "¿Terminar la partida?", isPresented: $confirmEnd,
+            message: "Se guarda tu puntaje de ahora.", confirm: "Terminar", cancel: "Seguir jugando"
+        ) { game.finishNow() }
     }
 }
 
