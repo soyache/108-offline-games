@@ -8,18 +8,18 @@ enum PlayerColor: String, Codable, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .rojo: Color(hex: 0xFF4D5E)
-        case .naranja: Color(hex: 0xFF8A3D)
-        case .amarillo: Color(hex: 0xFFD23F)
-        case .lima: Color(hex: 0xB6F04A)
-        case .verde: Color(hex: 0x3DDC84)
-        case .menta: Color(hex: 0x4FF2C9)
-        case .cian: Color(hex: 0x38D6FF)
-        case .azul: Color(hex: 0x4D8BFF)
-        case .indigo: Color(hex: 0x7A6BFF)
-        case .morado: Color(hex: 0xB65CFF)
-        case .rosa: Color(hex: 0xFF5CC8)
-        case .blanco: Color(hex: 0xECEFF4)
+        case .rojo: Color(hex: 0xFF2E4D)
+        case .naranja: Color(hex: 0xFF8A00)
+        case .amarillo: Color(hex: 0xFFE100)
+        case .lima: Color(hex: 0xB6FF00)
+        case .verde: Color(hex: 0x00D05A)
+        case .menta: Color(hex: 0x3DFFC0)
+        case .cian: Color(hex: 0x22E0FF)
+        case .azul: Color(hex: 0x3D6BFF)
+        case .indigo: Color(hex: 0x7A5CFF)
+        case .morado: Color(hex: 0xB44DFF)
+        case .rosa: Color(hex: 0xFF4FD0)
+        case .blanco: Color(hex: 0xFFFFFF)
         }
     }
 

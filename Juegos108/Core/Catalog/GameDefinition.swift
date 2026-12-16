@@ -60,7 +60,7 @@ struct GameDefinition: Identifiable {
     let tagline: String
     /// SF Symbol para la tarjeta.
     let symbol: String
-    /// Degradado de la tarjeta (2 colores).
+    /// Colores propios del juego (el primero se usa en estadísticas).
     let colors: [Color]
     let mode: GameMode
     let category: GameCategory
@@ -72,6 +72,8 @@ struct GameDefinition: Identifiable {
     /// Construye la vista del juego. Se llama una vez por ronda.
     let makeView: @MainActor (GameSession) -> AnyView
     var closeButton: CloseButtonPlacement = .topLeading
+    /// Dibujo de 32 x 32 para el catálogo (letras de `PixelSprite`). Si es `nil` se busca en `GameSprites`.
+    var sprite: [String]? = nil
 }
 
 /// Cada juego es un tipo que cumple este protocolo, en su propia carpeta `Games/<Nombre>/`.

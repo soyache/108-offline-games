@@ -2,7 +2,11 @@ import SwiftUI
 
 @main
 struct Juegos108App: App {
+    #if DEBUG
+    @State private var store = DebugLaunch.isDemo ? ProfileStore.preview() : ProfileStore()
+    #else
     @State private var store = ProfileStore()
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -12,26 +16,4 @@ struct Juegos108App: App {
                 .tint(Theme.accent)
         }
     }
-}
-
-struct RootView: View {
-    var body: some View {
-        TabView {
-            Tab("Juegos", systemImage: "gamecontroller.fill") {
-                CatalogView()
-            }
-            Tab("Jugadores", systemImage: "person.2.fill") {
-                ProfilesView()
-            }
-            Tab("Historial", systemImage: "clock.arrow.circlepath") {
-                HistoryView()
-            }
-        }
-    }
-}
-
-#Preview {
-    RootView()
-        .environment(ProfileStore.preview())
-        .preferredColorScheme(.dark)
 }

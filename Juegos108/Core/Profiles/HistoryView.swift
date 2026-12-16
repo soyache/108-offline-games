@@ -6,39 +6,31 @@ struct HistoryView: View {
     @State private var confirmClear = false
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if store.history.isEmpty {
-                    ContentUnavailableView(
-                        "Sin partidas todavía",
-                        systemImage: "clock",
-                        description: Text("Aquí aparecerá cada duelo con su ganador.")
-                    )
-                } else {
-                    List {
-                        ForEach(store.history.prefix(300)) { match in
-                            HistoryRow(match: match)
-                                .listRowBackground(Color.white.opacity(0.05))
-                        }
-                    }
-                    .scrollContentBackground(.hidden)
-                }
-            }
-            .background(AppBackground())
-            .navigationTitle("Historial")
-            .toolbar {
+        VStack(spacing: 0) {
+            ArcadeHeader(title: "Tabla") {
                 if !store.history.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Borrar historial", systemImage: "trash") { confirmClear = true }
-                    }
+                    ArcadeIconButton(symbol: "trash.fill", name: "Borrar historial", color: Arcade.red) { confirmClear = true }
                 }
             }
-            .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Borrar", role: .destructive) { store.clearHistory() }
-            } message: {
-                Text("Las victorias de cada jugador se conservan.")
+            if store.history.isEmpty {
+                ArcadeEmptyState(title: "Sin partidas", message: "Aquí aparecerá cada duelo con su ganador.")
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(store.history.prefix(300)) { HistoryRow(match: $0) }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: 700)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.hidden)
             }
         }
+        .background(AppBackground())
+        .arcadeDialog(
+            "¿Borrar todo el historial?", isPresented: $confirmClear,
+            message: "Las victorias de cada jugador se conservan.", confirm: "Borrar"
+        ) { store.clearHistory() }
     }
 }
 
@@ -49,23 +41,21 @@ struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: game?.symbol ?? "gamecontroller")
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(
-                    LinearGradient(colors: game?.colors ?? [.gray, .gray], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                )
-            VStack(alignment: .leading, spacing: 2) {
+            GameIcon(definition: game)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 6) {
                 summary
-                    .font(.subheadline.weight(.semibold))
+                    .font(Arcade.font(15))
+                    .lineSpacing(3)
                 Text("\(game?.title ?? match.gameID) · \(match.date.formatted(.relative(presentation: .named)))")
-                    .font(.caption)
+                    .font(Arcade.font(10))
                     .foregroundStyle(Theme.secondaryText)
             }
         }
-        .padding(.vertical, 4)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .arcadeFrame(Arcade.blue)
+        .accessibilityElement(children: .combine)
     }
 
     private var summary: Text {
@@ -73,7 +63,6 @@ struct HistoryRow: View {
         func colored(_ i: Int) -> Text {
             Text(names.indices.contains(i) ? names[i] : "?")
                 .foregroundColor(match.colors.indices.contains(i) ? match.colors[i].color : .white)
-                .bold()
         }
         if names.count == 1 {
             let score = match.scores?.first.map { "\($0) puntos" } ?? ""

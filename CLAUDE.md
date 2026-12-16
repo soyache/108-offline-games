@@ -18,9 +18,11 @@ Juegos108/
     Duo/               FoldSupport: pliegue del iPhone Duo (FoldAwareSplit, proxy.foldFrame)
     Input/             MultiTouchSurface (varios dedos a la vez)
     UI/                Theme, Haptics, PlayerAvatar, DuelHUD
+    UI/Arcade/         Línea de diseño Arcade 80: letra, marcos, píxeles, dibujos
   Games/<Juego>/       Un juego = una carpeta autocontenida
 Juegos108Tests/        Swift Testing (motores y store)
 docs/GAME_TEMPLATE.md  Plantilla para un juego nuevo
+docs/ARCADE_80.md      Guía de diseño (leer antes de dibujar nada)
 ```
 
 El proyecto usa **carpetas sincronizadas** de Xcode 16+: cualquier archivo nuevo dentro de
@@ -70,8 +72,9 @@ exporta con `xcrun agent skills export`.
 
 ## Estilo
 
-- Visual clásico y pulido: fondo `AppBackground`, colores de `PlayerColor`, `Theme.titleFont`,
-  `Haptics` en cada acción importante, animaciones cortas con `.spring`.
+- **Arcade 80** (obligatorio, guía en `docs/ARCADE_80.md`): fondo negro, letra de píxeles `Arcade.font`,
+  marcos rectos `.arcadeFrame`, colores de `Arcade`/`PlayerColor`, tableros y canchas con `.pixelated(3)`.
+  Sin degradados, brillos, sombras, materiales ni esquinas redondas. `Haptics` en cada acción importante.
 - Sin assets externos ni red: todo se dibuja con SwiftUI/Canvas o SF Symbols.
 - Swift 5 mode, iOS 18 mínimo. Código y UI en español.
 

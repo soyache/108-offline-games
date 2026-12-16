@@ -1,5 +1,7 @@
 # Plantilla: juego nuevo
 
+Antes de dibujar, lee `docs/ARCADE_80.md`: todos los juegos siguen la línea Arcade 80.
+
 Copia esto en `Juegos108/Games/MiJuego/` (cambia `MiJuego` por el nombre real) y agrega
 `MiJuegoModule.definition,` a `Core/Catalog/GameRegistry.swift` en orden alfabético.
 
