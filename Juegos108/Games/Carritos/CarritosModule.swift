@@ -60,7 +60,7 @@ struct CarritosView: View {
 
     var body: some View {
         let tint = session.players.first?.color ?? Color(hex: 0xFF4D5E)
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Retro.magenta, Retro.magenta]) { size in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Retro.magenta) { size in
             let key = size.soloArcadeKeySize(fraction: 0.62, min: 64, max: 120)
             HStack(spacing: 0) {
                 SoloArcadeKey(symbol: "chevron.left", caption: "Izquierda", diameter: key, tint: tint, accessibilityName: "Carril izquierdo") {

@@ -212,4 +212,8 @@ final class CarritosEngine: SoloArcadeEngine {
     func draw(_ ctx: GraphicsContext) {
         CarritosRenderer(engine: self).draw(ctx, size: fieldSize)
     }
+
+    func drawText(_ ctx: GraphicsContext) {
+        CarritosRenderer(engine: self).drawText(ctx, size: fieldSize)
+    }
 }

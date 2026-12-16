@@ -322,15 +322,6 @@ struct CarritosRenderer {
         }
 
         let playerP = project(x: engine.playerX, z: CarritosEngine.playerZ, width: size.width)
-        for popup in engine.popups {
-            let t = engine.time - popup.born
-            var c = ctx
-            c.opacity = max(0, 1 - t / 1.1)
-            let at = CGPoint(x: playerP.x, y: playerP.y - 90 - CGFloat(t) * 50)
-            c.draw(Text(verbatim: popup.text.uppercased()).font(Retro.font(18)).foregroundColor(.black), at: CGPoint(x: at.x + 2, y: at.y + 2))
-            c.draw(Text(verbatim: popup.text.uppercased()).font(Retro.font(18)).foregroundColor(popup.color), at: at)
-        }
-
         if engine.crashed {
             let t = engine.time - engine.crashTime
             let c = CGPoint(x: playerP.x, y: playerP.y - 30)
@@ -346,13 +337,27 @@ struct CarritosRenderer {
             if t < 0.15 {
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white.opacity(0.6 * (1 - t / 0.15))))
             }
-            if t > 0.3 {
+        }
+    }
+
+    /// Textos nítidos (van en la capa sin pixelar).
+    func drawText(_ ctx: GraphicsContext, size: CGSize) {
+        let playerP = project(x: engine.playerX, z: CarritosEngine.playerZ, width: size.width)
+        for popup in engine.popups {
+            let t = engine.time - popup.born
+            var c = ctx
+            c.opacity = max(0, 1 - t / 1.1)
+            let at = CGPoint(x: playerP.x, y: playerP.y - 90 - CGFloat(t) * 50)
+            c.draw(Text(verbatim: popup.text.uppercased()).font(Retro.font(18)).foregroundColor(.black), at: CGPoint(x: at.x + 2, y: at.y + 2))
+            c.draw(Text(verbatim: popup.text.uppercased()).font(Retro.font(18)).foregroundColor(popup.color), at: at)
+        }
+
+        if engine.crashed {
+            if engine.time - engine.crashTime > 0.3 {
                 banner(ctx, "¡Choque!", CGPoint(x: size.width / 2, y: horizon + 70), Retro.red, shade: Retro.yellow)
             }
-        } else if engine.time < 2.2 {
-            var c = ctx
-            c.opacity = min(1, (2.2 - engine.time) / 0.5)
-            banner(c, "¡Arranca!", CGPoint(x: size.width / 2, y: horizon + 80), Retro.yellow, shade: Retro.red, subtitle: "Toca izquierda o derecha")
+        } else if engine.time < 2.2 && Int(engine.time * 4) % 2 == 0 || engine.time < 1.2 {
+            banner(ctx, "¡Arranca!", CGPoint(x: size.width / 2, y: horizon + 80), Retro.yellow, shade: Retro.red, subtitle: "Toca izquierda o derecha")
         }
     }
 
