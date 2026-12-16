@@ -34,7 +34,7 @@ struct DefensaView: View {
             } right: {
                 SoloArcadeKey(
                     symbol: "scope",
-                    caption: "Mantén para disparar",
+                    caption: "Disparar",
                     diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 86),
                     tint: Arcade.magenta,
                     accessibilityName: "Disparar",
