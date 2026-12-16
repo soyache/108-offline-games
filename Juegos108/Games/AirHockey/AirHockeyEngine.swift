@@ -346,10 +346,12 @@ final class AirHockeyEngine {
         guard L > 0 else { return }
         for i in 0..<2 {
             var c = ctx
-            let p = toScreen(CGPoint(x: i == 0 ? L * 0.3 : L * 0.7, y: W / 2))
+            // A un lado: en el centro tapaba el disco al sacar.
+            let right = (i == 0) != horizontal
+            let p = toScreen(CGPoint(x: i == 0 ? L * 0.3 : L * 0.7, y: right ? W * 0.84 : W * 0.16))
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: textRotation(i))
-            c.arcadeText("\(scores[i])", size: min(W * 0.3, 130), color: players[i].color.opacity(0.4), at: .zero)
+            c.arcadeText("\(scores[i])", size: min(W * 0.2, 100), color: players[i].color.opacity(0.4), at: .zero)
         }
         // Aviso de saque / gol
         if let resume = resumeAt, !isOver, now < resume {
