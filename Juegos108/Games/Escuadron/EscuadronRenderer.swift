@@ -158,8 +158,8 @@ struct EscuadronRenderer {
 
     private func drawLabels(_ ctx: GraphicsContext) {
         for s in engine.ships where s.alive {
-            let p = CGPoint(x: arena.minX + s.pos.x * scale, y: arena.minY + s.pos.y * scale - 32 * scale - 6)
-            ctx.draw(text(s.name, 9, s.color), at: p)
+            let p = CGPoint(x: arena.minX + s.pos.x * scale, y: arena.minY + s.pos.y * scale - 32 * scale - 8)
+            ctx.draw(text(s.name, 13, s.color), at: p)
         }
     }
 
@@ -196,13 +196,14 @@ struct EscuadronRenderer {
 
     /// Las 5 naves con su vida, en una tira al centro de un borde libre.
     private func drawRoster(_ ctx: GraphicsContext) {
-        let itemW: CGFloat = 46
+        let itemW: CGFloat = 52
         let total = itemW * CGFloat(engine.ships.count)
         let twoHumans = layout.pads.count == 2
         let y: CGFloat
         if twoHumans && portrait {
             y = arena.midY - 40
-        } else if twoHumans {
+        } else if twoHumans || !portrait {
+            // Acostado, arriba al centro está el botón de salir.
             y = arena.maxY - 26
         } else {
             y = arena.minY + 26
@@ -214,7 +215,7 @@ struct EscuadronRenderer {
             var icon = Path()
             icon.move(to: CGPoint(x: cx - 14, y: y - 6)); icon.addLine(to: CGPoint(x: cx - 3, y: y)); icon.addLine(to: CGPoint(x: cx - 14, y: y + 6)); icon.closeSubpath()
             ctx.fill(icon, with: .color(s.alive ? s.color : Retro.darkGray))
-            ctx.draw(s.alive ? text("\(s.hp)", 12, .white) : text("X", 12, Retro.red), at: CGPoint(x: cx + 7, y: y))
+            ctx.draw(s.alive ? text("\(s.hp)", 17, .white) : text("X", 17, Retro.red), at: CGPoint(x: cx + 7, y: y))
         }
     }
 
@@ -223,7 +224,7 @@ struct EscuadronRenderer {
         for m in engine.messages.suffix(3) {
             let age = engine.time - m.time
             if age > 2 && Int(engine.time * 8) % 2 == 0 { y += 18; continue }
-            ctx.draw(text(m.text, 11, m.color), at: CGPoint(x: arena.midX, y: y))
+            ctx.draw(text(m.text, 13, m.color), at: CGPoint(x: arena.midX, y: y))
             y += 18
         }
     }
@@ -264,19 +265,19 @@ struct EscuadronRenderer {
         var label = c
         label.translateBy(x: face.midX, y: face.midY)
         label.rotate(by: .radians(pad.rotation))
-        label.draw(text("Fuego", 12, .black), at: .zero)
+        label.draw(text("Fuego", 17, .black), at: .zero)
         if let ship {
             var name = c
             name.translateBy(x: pad.stick.x, y: pad.stick.y)
             name.rotate(by: .radians(pad.rotation))
-            name.draw(text(dead ? "X \(ship.name)" : ship.name, 10, color), at: CGPoint(x: 0, y: -r - 12))
+            name.draw(text(dead ? "X \(ship.name)" : ship.name, 13, color), at: CGPoint(x: 0, y: -r - 12))
         }
     }
 
     private func drawConsole(_ ctx: GraphicsContext, _ rect: CGRect) {
         let frame = rect.insetBy(dx: 8, dy: 8)
         Retro.panel(ctx, frame, border: Retro.blue, lineWidth: 3)
-        ctx.draw(text("Escuadrón 5", 12, Retro.darkBlue), at: CGPoint(x: frame.midX, y: frame.minY + 16))
+        ctx.draw(text("Escuadrón 5", 17, Retro.blue), at: CGPoint(x: frame.midX, y: frame.minY + 16))
     }
 
     private func drawCountdownAndEnd(_ ctx: GraphicsContext) {
@@ -289,10 +290,10 @@ struct EscuadronRenderer {
                 let offsetX: CGFloat = rotations.count == 2 && !portrait ? (k == 0 ? -90 : 90) : 0
                 c.translateBy(x: center.x + offsetX, y: center.y + offset)
                 c.rotate(by: .radians(rot))
-                c.draw(text(title, 30, Retro.red), at: CGPoint(x: 3, y: 3))
-                c.draw(text(title, 30, color), at: .zero)
+                c.draw(text(title, 33, Retro.red), at: CGPoint(x: 3, y: 3))
+                c.draw(text(title, 33, color), at: .zero)
                 if let subtitle {
-                    c.draw(text(subtitle, 11, Retro.cyan), at: CGPoint(x: 0, y: 30))
+                    c.draw(text(subtitle, 17, Retro.cyan), at: CGPoint(x: 0, y: 30))
                 }
             }
         }
