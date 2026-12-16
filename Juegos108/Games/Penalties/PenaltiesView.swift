@@ -152,8 +152,8 @@ private struct PenaltiesPanel: View {
                     .transition(.identity)
                 } else {
                     ArcadeLabel(statusText, systemImage: statusSymbol)
-                        .font(Arcade.font(17))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(Arcade.font(13))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -166,24 +166,41 @@ private struct PenaltiesPanel: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            PlayerAvatar(player: me, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(me.name)
-                    .font(Arcade.font(17))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(isKicker ? "Patea" : "Portero")
-                    .font(Arcade.font(10))
-                    .foregroundStyle(me.color)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                identity
+                Spacer(minLength: 4)
+                tally
             }
-            Spacer(minLength: 4)
-            PenaltiesKickDots(kicks: game.shootout.kicks[player], color: me.color)
-            Text("\(game.shootout.goals[player])")
-                .font(Theme.titleFont(26))
-                .foregroundStyle(.white)
-                .animation(.linear(duration: 0.14), value: game.shootout.goals[player])
+            .frame(idealWidth: 260, maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { identity }
+                HStack(spacing: 8) { tally }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    @ViewBuilder private var identity: some View {
+        PlayerAvatar(player: me, size: 34)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(me.name)
+                .font(Arcade.font(17))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(isKicker ? "Patea" : "Portero")
+                .font(Arcade.font(10))
+                .foregroundStyle(me.color)
+        }
+    }
+
+    @ViewBuilder private var tally: some View {
+        PenaltiesKickDots(kicks: game.shootout.kicks[player], color: me.color)
+        Text("\(game.shootout.goals[player])")
+            .font(Theme.titleFont(26))
+            .foregroundStyle(.white)
+            .fixedSize()
     }
 
     private var statusText: String {

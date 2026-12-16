@@ -101,22 +101,11 @@ struct PuzzleHUD<Actions: View>: View {
                         .accessibilityLabel("Récord \(best)")
                 }
             }
-            HStack(spacing: 8) {
-                ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
-                    VStack(spacing: 2) {
-                        Text(stat.label.uppercased())
-                            .font(Arcade.font(10))
-                            .foregroundStyle(Theme.secondaryText)
-                        Text(stat.value)
-                            .font(Theme.titleFont(compact ? 18 : 22))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, compact ? 6 : 10)
-                    .cardStyle(cornerRadius: 14)
-                }
+            // En columnas angostas (iPhone Duo cerrado) los datos y botones van uno por renglón.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { statBoxes(compact: compact) }
+                    .frame(idealWidth: 260, maxWidth: .infinity)
+                VStack(spacing: 6) { statRows }
             }
             if let message, !compact {
                 Text(message)
@@ -125,10 +114,44 @@ struct PuzzleHUD<Actions: View>: View {
                     .multilineTextAlignment(.center)
                     .transition(.opacity)
             }
-            HStack(spacing: 8) { actions }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { actions }
+                    .frame(idealWidth: 260, maxWidth: .infinity)
+                VStack(spacing: 8) { actions }
+            }
         }
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
+    }
+
+    private func statBoxes(compact: Bool) -> some View {
+        ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
+            VStack(spacing: 2) {
+                Text(stat.label)
+                    .font(Arcade.font(10))
+                    .foregroundStyle(Theme.secondaryText)
+                Text(stat.value)
+                    .font(Theme.titleFont(compact ? 18 : 22))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, compact ? 6 : 10)
+            .cardStyle(cornerRadius: 14)
+        }
+    }
+
+    private var statRows: some View {
+        ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
+            HStack {
+                Text(stat.label).foregroundStyle(Theme.secondaryText)
+                Spacer(minLength: 4)
+                Text(stat.value).foregroundStyle(.white)
+            }
+            .font(Arcade.font(13))
+            .lineLimit(1)
+        }
     }
 }
 

@@ -107,28 +107,7 @@ private struct RPSPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                PlayerAvatar(player: me, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(me.name)
-                        .font(Arcade.font(17))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text("Serie: \(game.session.seriesWins[player])")
-                        .font(Arcade.font(10))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                Spacer()
-                HStack(spacing: 6) {
-                    ForEach(0..<game.match.target, id: \.self) { k in
-                        Rectangle()
-                            .fill(k < game.match.wins[player] ? me.color : .black)
-                            .frame(width: 15, height: 15)
-                            .overlay(Rectangle().strokeBorder(.white, lineWidth: 3))
-                    }
-                }
-                .animation(.linear(duration: 0.14), value: game.match.wins[player])
-            }
+            header
 
             Group {
                 if game.phase == .choosing {
@@ -151,8 +130,51 @@ private struct RPSPanel: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// En un renglón; en paneles angostos (iPhone Duo cerrado), en dos.
+    private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                identity
+                Spacer()
+                wins
+            }
+            .frame(idealWidth: 260, maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { identity }
+                wins
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var identity: some View {
+        PlayerAvatar(player: me, size: 36)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(me.name)
+                .font(Arcade.font(17))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text("Serie: \(game.session.seriesWins[player])")
+                .font(Arcade.font(10))
+                .foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    private var wins: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<game.match.target, id: \.self) { k in
+                Rectangle()
+                    .fill(k < game.match.wins[player] ? me.color : .black)
+                    .frame(width: 15, height: 15)
+                    .overlay(Rectangle().strokeBorder(.white, lineWidth: 3))
+            }
+        }
+        .animation(.linear(duration: 0.14), value: game.match.wins[player])
+    }
+
     private var buttons: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             ForEach(RPSHand.allCases, id: \.self) { hand in
                 Button {
                     game.pick(hand, for: player)
@@ -165,6 +187,7 @@ private struct RPSPanel: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: 110)
                     .padding(.vertical, 8)
+                    .padding(.horizontal, 6)
                     .arcadeFrame(.white)
                 }
                 .buttonStyle(CardPressStyle())

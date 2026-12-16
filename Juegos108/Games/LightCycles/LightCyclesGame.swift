@@ -165,31 +165,19 @@ final class LightCyclesGame {
             toScreen(CGPoint(x: offU + (CGFloat(c.u) + 0.5) * cell, y: offV + (CGFloat(c.v) + 0.5) * cell))
         }
 
-        // Cuadrícula
-        var grid = Path()
-        for u in 0...b.length {
-            let x = offU + CGFloat(u) * cell
-            grid.move(to: toScreen(CGPoint(x: x, y: offV)))
-            grid.addLine(to: toScreen(CGPoint(x: x, y: offV + cell * CGFloat(b.width))))
+        // Un punto en cada cruce, del color del dueño de esa mitad.
+        var halves = [Path(), Path()]
+        for u in 1..<b.length {
+            for v in 1..<b.width {
+                let p = toScreen(CGPoint(x: offU + CGFloat(u) * cell, y: offV + CGFloat(v) * cell))
+                halves[u * 2 < b.length ? 0 : 1].addRect(CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4))
+            }
         }
-        for v in 0...b.width {
-            let y = offV + CGFloat(v) * cell
-            grid.move(to: toScreen(CGPoint(x: offU, y: y)))
-            grid.addLine(to: toScreen(CGPoint(x: offU + cell * CGFloat(b.length), y: y)))
-        }
-        ctx.stroke(grid, with: .color(Arcade.darkBlue), lineWidth: 2)
-        // Mitades de cada jugador
-        for i in 0..<2 {
-            let u0 = i == 0 ? offU : offU + cell * CGFloat(b.length) / 2
-            let a = toScreen(CGPoint(x: u0, y: offV))
-            let c = toScreen(CGPoint(x: u0 + cell * CGFloat(b.length) / 2, y: offV + cell * CGFloat(b.width)))
-            let rect = CGRect(x: min(a.x, c.x), y: min(a.y, c.y), width: abs(a.x - c.x), height: abs(a.y - c.y))
-            ctx.fill(Path(rect), with: .color(players[i].color.opacity(0.08)))
-        }
+        for i in 0..<2 { ctx.fill(halves[i], with: .color(players[i].color.opacity(0.55))) }
         let borderA = toScreen(CGPoint(x: offU, y: offV))
         let borderB = toScreen(CGPoint(x: offU + cell * CGFloat(b.length), y: offV + cell * CGFloat(b.width)))
         let border = CGRect(x: min(borderA.x, borderB.x), y: min(borderA.y, borderB.y), width: abs(borderA.x - borderB.x), height: abs(borderA.y - borderB.y))
-        ctx.stroke(Path(border), with: .color(.white), lineWidth: 4)
+        ctx.stroke(Path(border.insetBy(dx: 3, dy: 3)), with: .color(.white), lineWidth: 4)
 
         // Estelas
         for i in 0..<2 {
