@@ -159,7 +159,7 @@ struct DotsAndBoxesBoardView: View {
                             }
                             ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .square))
                         } else {
-                            ctx.stroke(path, with: .color(Arcade.darkGray),
+                            ctx.stroke(path, with: .color(Arcade.gray.opacity(0.7)),
                                        style: StrokeStyle(lineWidth: 3, dash: [6, 6]))
                         }
                     }
@@ -179,7 +179,8 @@ struct DotsAndBoxesBoardView: View {
                 .offset(x: -margin, y: -margin)
                 .allowsHitTesting(false)
             }
-            .frame(width: side, height: side)
+            // Alineado arriba a la izquierda: centrado, el dibujo quedaba corrido respecto a los toques.
+            .frame(width: side, height: side, alignment: .topLeading)
             .contentShape(Rectangle().inset(by: -cell * 0.3))
             .onTapGesture { location in
                 if let line = nearestFreeLine(to: location, cell: cell) {
