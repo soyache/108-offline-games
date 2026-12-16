@@ -240,7 +240,12 @@ struct BattleshipBattleView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let wide = proxy.size.width > proxy.size.height * 1.25
+            let w = proxy.size.width, h = proxy.size.height
+            let wide = w > h * 1.25
+            // Lados fijos: si no, el mar rival se quedaba con todo y tu flota desaparecía.
+            let labels: CGFloat = 24
+            let fleet = max(0, wide ? min(w * 0.36, h - labels) : min(w, (h - labels * 2 - 12) * 0.34))
+            let sea = max(0, wide ? min(w - fleet - 16, h - labels) : min(w, h - labels * 2 - 12 - fleet))
             let layout = wide
                 ? AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                 : AnyLayout(VStackLayout(alignment: .center, spacing: 12))
@@ -254,7 +259,7 @@ struct BattleshipBattleView: View {
                         onTap: { game.tap($0) }
                     )
                 }
-                .layoutPriority(1)
+                .frame(width: sea, height: sea + labels)
                 labeled("Tu flota") {
                     BattleshipSeaView(
                         grid: game.grids[game.viewer],
@@ -263,8 +268,7 @@ struct BattleshipBattleView: View {
                         lastShot: game.current != game.viewer ? game.lastShot?.cell : nil
                     )
                 }
-                .frame(maxWidth: wide ? proxy.size.width * 0.34 : .infinity,
-                       maxHeight: wide ? .infinity : proxy.size.height * 0.3)
+                .frame(width: fleet, height: fleet + labels)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
