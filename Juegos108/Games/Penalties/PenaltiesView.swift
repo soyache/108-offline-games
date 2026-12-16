@@ -25,11 +25,15 @@ final class PenaltiesGame {
 
     init(session: GameSession) {
         self.session = session
-        self.shootout = PenaltyShootout(firstKicker: session.startingPlayerIndex)
+        let shootout = PenaltyShootout(firstKicker: session.startingPlayerIndex)
+        self.shootout = shootout
+        self.kicker = shootout.kicker
     }
 
-    var kicker: Int { shootout.kicker }
-    var keeper: Int { shootout.keeper }
+    /// Quién patea el tiro que se ve en pantalla. No es `shootout.kicker`: ese pasa al
+    /// siguiente en cuanto se anota, y durante el festejo los papeles deben seguir igual.
+    private(set) var kicker: Int
+    var keeper: Int { 1 - kicker }
 
     func start() { botsChoose() }
 
@@ -91,8 +95,11 @@ final class PenaltiesGame {
             Sonido.play(.patada)
             withAnimation(.easeOut(duration: 0.55)) { kickProgress = 1 }
             guard await session.wait(.milliseconds(650)) else { return }
-            shootout.record(goal: result.isGoal)
-            withAnimation(.linear(duration: 0.14)) { phase = .result(result) }
+            // Marcador y fase van en el mismo cambio: por separado, el panel del pateador no se actualizaba.
+            withAnimation(.linear(duration: 0.14)) {
+                shootout.record(goal: result.isGoal)
+                phase = .result(result)
+            }
             switch result {
             case .goal:
                 Haptics.thud()
@@ -116,6 +123,7 @@ final class PenaltiesGame {
                 self.shot = nil
                 self.dive = nil
                 kickProgress = 0
+                kicker = shootout.kicker
                 phase = .choosing
             }
             botsChoose()

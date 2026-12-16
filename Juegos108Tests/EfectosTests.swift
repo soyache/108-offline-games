@@ -57,3 +57,25 @@ struct EfectosTests {
         #expect(!engine.fx.isEmpty)
     }
 }
+
+@MainActor
+struct PenalesPapelesTests {
+    /// Durante el festejo, quien pateó sigue siendo el pateador (antes se invertían los papeles).
+    @Test func losPapelesNoCambianDuranteElFestejo() async throws {
+        let helper = ProfileStore(fileURL: nil)
+        let session = GameSession(definition: PenaltiesModule.definition, players: helper.resolve([.guest(1), .guest(2)]), store: nil)
+        let game = PenaltiesGame(session: session)
+        let k = game.kicker
+        let zone = PenaltyZone(0)
+        game.choose(zone, by: k)
+        game.choose(zone, by: 1 - k)
+        var vioResultado = false
+        for _ in 0..<200 {
+            if case .result = game.phase { vioResultado = true; #expect(game.kicker == k) }
+            if vioResultado, game.phase == .choosing { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(vioResultado)
+        #expect(game.kicker == 1 - k)
+    }
+}
