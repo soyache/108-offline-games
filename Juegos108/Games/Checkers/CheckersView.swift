@@ -16,8 +16,9 @@ final class CheckersGame {
     init(session: GameSession) {
         self.session = session
         self.current = session.startingPlayerIndex
-        // El que empieza juega desde abajo.
-        self.board = CheckersBoard(bottom: session.startingPlayerIndex)
+        // Contra la computadora tú siempre juegas desde abajo; entre dos, el que empieza.
+        let humans = session.players.indices.filter { !session.players[$0].isBot }
+        self.board = CheckersBoard(bottom: humans.count == 1 ? humans[0] : session.startingPlayerIndex)
         self.legal = board.legalMoves(for: current)
     }
 
@@ -78,7 +79,7 @@ final class CheckersGame {
         } else if board.isDrawByQuietMoves {
             isOver = true
             legal = []
-            resultText = "\(CheckersBoard.drawLimit) jugadas sin capturas: empate"
+            resultText = "\(CheckersBoard.drawLimit) jugadas sin avance: empate"
             Task {
                 guard await session.wait(.milliseconds(1200)) else { return }
                 session.finishDraw()
@@ -160,7 +161,7 @@ struct CheckersBoardView: View {
                     let row = index / 8, col = index % 8
                     let dark = CheckersBoard.isDark(row: row, col: col)
                     Rectangle()
-                        .fill(dark ? Color.black : Arcade.blue)
+                        .fill(dark ? Color.black : Arcade.darkBlue)
                         .overlay {
                             if let last = game.lastMove, last.path.contains(index) {
                                 Rectangle().strokeBorder(Arcade.yellow, lineWidth: 3)
@@ -207,8 +208,11 @@ struct CheckersBoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tablero de Damas")
+        .boardAccessibility("Tablero de Damas", rows: 8, columns: 8) { index in
+            guard let piece = game.board.squares[index] else { return game.targets[index] == nil ? "vacía" : "destino posible" }
+            let mark = game.selected == index ? ", elegida" : (game.movable.contains(index) && !game.currentIsBot ? ", se puede mover" : "")
+            return "\(piece.isKing ? "dama" : "ficha") de \(game.session.players[piece.owner].name)\(mark)"
+        } action: { game.tap($0) }
     }
 }
 
@@ -222,7 +226,8 @@ struct CheckersPieceView: View {
         ZStack {
             ArcadeDisc(color: color, ring: !isKing, highlighted: isSelected)
             if isKing {
-                PixelSprite(rows: Self.crown).padding(9)
+                // Proporcional: la ficha mide distinto con el Duo cerrado y abierto.
+                GeometryReader { p in PixelSprite(rows: Self.crown).padding(p.size.width * 0.2) }
             }
         }
         .overlay {
