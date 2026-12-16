@@ -384,12 +384,12 @@ private struct PenaltiesScene: View {
 
         // Arco
         var net = Path()
-        let step = max(12, goalW / 20)
+        let step = max(15, goalW / 16)
         var x = goal.minX
         while x <= goal.maxX { net.move(to: CGPoint(x: x, y: goal.minY)); net.addLine(to: CGPoint(x: x, y: goal.maxY)); x += step }
         var y = goal.minY
         while y <= goal.maxY { net.move(to: CGPoint(x: goal.minX, y: y)); net.addLine(to: CGPoint(x: goal.maxX, y: y)); y += step }
-        ctx.stroke(net, with: .color(Arcade.gray), lineWidth: 1.5)
+        ctx.stroke(net, with: .color(Arcade.gray), lineWidth: 3)
         // Línea de gol y área chica
         var line = Path()
         line.move(to: CGPoint(x: 0, y: goal.maxY)); line.addLine(to: CGPoint(x: size.width, y: goal.maxY))
