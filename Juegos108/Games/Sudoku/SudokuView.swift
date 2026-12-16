@@ -140,7 +140,7 @@ final class SudokuGame {
         let score = max(100, level.sudokuBase - penalty)
         Task {
             guard await session.wait(.milliseconds(1500)) else { return }
-            session.finishSolo(score: score)
+            session.finishSolo(score: score, level: level.rawValue)
         }
     }
 
@@ -150,7 +150,7 @@ final class SudokuGame {
         let correct = grid.indices.filter { !isGiven($0) && grid[$0] == solution[$0] }.count
         Task {
             guard await session.wait(.milliseconds(1500)) else { return }
-            session.finishSolo(score: correct * 5)
+            session.finishSolo(score: correct * 5, level: level?.rawValue)
         }
     }
 }
@@ -190,7 +190,8 @@ struct SudokuView: View {
                             ("Errores", "\(game.mistakes)/\(SudokuGame.maxMistakes)"),
                             ("Nivel", game.level?.title ?? ""),
                         ],
-                        message: game.isOver ? (game.won ? "¡Sudoku resuelto!" : "Demasiados errores") : nil
+                        message: game.isOver ? (game.won ? "¡Sudoku resuelto!" : "Demasiados errores") : nil,
+                        level: game.level
                     ) {
                         PuzzleActionButton(title: "Notas", symbol: "pencil", isOn: game.notesMode, tint: Arcade.cyan) {
                             game.notesMode.toggle()
@@ -294,7 +295,7 @@ struct SudokuBoardView: View {
         .animation(.linear(duration: 0.14), value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fila \(i / 9 + 1), columna \(i % 9 + 1): \(value == 0 ? "vacía" : "\(value)")")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
