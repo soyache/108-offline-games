@@ -19,7 +19,7 @@ final class TicTacToeGame {
         self.xPlayer = session.startingPlayerIndex
     }
 
-    func mark(for player: Int) -> String { player == xPlayer ? "X" : "0" }
+    func mark(for player: Int) -> String { player == xPlayer ? "X" : "O" }
 
     var currentIsBot: Bool { session.players[current].isBot }
 
@@ -177,7 +177,7 @@ struct TicTacToeBoardView: View {
     }
 }
 
-/// Una X o un 0 que se "dibuja" al aparecer.
+/// Una X o una O que se "dibuja" al aparecer.
 struct MarkView: View {
     let mark: String
     let color: Color
@@ -202,7 +202,7 @@ struct MarkView: View {
             }
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 0.28)) { progress = 1 }
+            withAnimation(.linear(duration: 0.2)) { progress = 1 }
         }
     }
 }
