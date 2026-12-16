@@ -367,7 +367,7 @@ struct CarritosRenderer {
         ctx.draw(t.foregroundColor(shade), at: CGPoint(x: at.x + 3, y: at.y + 3))
         ctx.draw(t.foregroundColor(color), at: at)
         if let subtitle {
-            ctx.draw(Text(verbatim: subtitle.uppercased()).font(Retro.font(12)).foregroundColor(.white), at: CGPoint(x: at.x, y: at.y + 34))
+            ctx.draw(Text(verbatim: subtitle.uppercased()).font(Retro.font(17)).foregroundColor(.white), at: CGPoint(x: at.x, y: at.y + 34))
         }
     }
 }

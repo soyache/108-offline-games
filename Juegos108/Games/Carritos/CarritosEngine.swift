@@ -73,7 +73,7 @@ final class CarritosEngine: SoloArcadeEngine {
 
     var hudItems: [SoloArcadeHUDItem] {
         [
-            SoloArcadeHUDItem(title: "Velocidad", value: "\(kmh) km/h", symbol: "speedometer"),
+            SoloArcadeHUDItem(title: "Km/h", value: "\(kmh)"),
             SoloArcadeHUDItem(title: "Monedas", value: "\(coinCount)", symbol: "circle.circle.fill"),
         ]
     }
