@@ -50,12 +50,14 @@ struct FoldAwareSplit<Primary: View, Secondary: View>: View {
     var spacing: CGFloat = 16
     /// Fracción máxima del espacio para el marcador cuando no hay pliegue.
     var secondaryFraction: CGFloat = 0.34
+    /// Lo mismo, con el marcador arriba (pantalla vertical). Si falta, usa `secondaryFraction`.
+    var stackedFraction: CGFloat?
     @ViewBuilder var primary: Primary
     @ViewBuilder var secondary: Secondary
 
     var body: some View {
         GeometryReader { proxy in
-            FoldSplitLayout(fold: proxy.foldFrame, spacing: spacing, secondaryFraction: secondaryFraction) {
+            FoldSplitLayout(fold: proxy.foldFrame, spacing: spacing, secondaryFraction: secondaryFraction, stackedFraction: stackedFraction ?? secondaryFraction) {
                 secondary
                 primary
             }
@@ -69,6 +71,7 @@ struct FoldSplitLayout: Layout {
     var fold: CGRect?
     var spacing: CGFloat
     var secondaryFraction: CGFloat
+    var stackedFraction: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -116,7 +119,7 @@ struct FoldSplitLayout: Layout {
             return (left, right)
         } else {
             let ideal = secondary.sizeThatFits(ProposedViewSize(width: r.width, height: nil)).height
-            let h = min(ideal, r.height * secondaryFraction)
+            let h = min(ideal, r.height * stackedFraction)
             let top = CGRect(x: r.minX, y: r.minY, width: r.width, height: h)
             let bottom = CGRect(x: r.minX, y: r.minY + h + spacing, width: r.width, height: r.height - h - spacing)
             return (top, bottom)

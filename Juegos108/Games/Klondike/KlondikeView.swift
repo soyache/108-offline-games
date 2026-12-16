@@ -200,7 +200,7 @@ struct KlondikeView: View {
                 withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
-            FoldAwareSplit(secondaryFraction: 0.25) {
+            FoldAwareSplit(secondaryFraction: 0.25, stackedFraction: 0.34) {
                 KlondikeTableView(game: game)
                     .padding(10)
             } secondary: {
