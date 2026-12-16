@@ -196,19 +196,20 @@ struct EscuadronRenderer {
 
     /// Las 5 naves con su vida, en una tira al centro de un borde libre.
     private func drawRoster(_ ctx: GraphicsContext) {
-        let itemW: CGFloat = 52
+        let itemW: CGFloat = portrait ? 52 : 44
         let total = itemW * CGFloat(engine.ships.count)
         let twoHumans = layout.pads.count == 2
         let y: CGFloat
         if twoHumans && portrait {
             y = arena.midY - 40
-        } else if twoHumans || !portrait {
-            // Acostado, arriba al centro está el botón de salir.
+        } else if twoHumans {
             y = arena.maxY - 26
         } else {
             y = arena.minY + 26
         }
-        let rect = CGRect(x: arena.midX - total / 2 - 6, y: y - 15, width: total + 12, height: 30)
+        // Acostado, arriba al centro está el botón de salir: la tira va en la esquina, sobre la palanca.
+        let corner = !twoHumans && !portrait ? layout.pads.first.map { $0.stick.x - $0.stickRadius } : nil
+        let rect = CGRect(x: corner ?? (arena.midX - total / 2 - 6), y: y - 15, width: total + 12, height: 30)
         Retro.panel(ctx, rect, border: Retro.blue)
         for (k, s) in engine.ships.enumerated() {
             let cx = rect.minX + 6 + itemW * (CGFloat(k) + 0.5)
