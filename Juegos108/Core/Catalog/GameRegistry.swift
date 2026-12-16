@@ -29,9 +29,14 @@ enum GameRegistry {
     static let solo: [GameDefinition] = [
         BloquesModule.definition,
         DefensaModule.definition,
+        KlondikeModule.definition,
         LaberintoModule.definition,
         LadrillosModule.definition,
+        MemoryMatchModule.definition,
+        Merge2048Module.definition,
+        MinesweeperModule.definition,
         SerpienteModule.definition,
+        SudokuModule.definition,
     ]
 
     static func definition(id: String) -> GameDefinition? {
