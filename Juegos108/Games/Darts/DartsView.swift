@@ -189,14 +189,14 @@ struct DartboardView: View {
     @State private var fingerAim: CGPoint? // normalizado, sin pulso
     @State private var aimStart = Date()
 
-    /// La mira aparece por encima del dedo para que no lo tape.
-    private let fingerOffset: CGFloat = 70
 
     var body: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             let radius = side / 2 / 1.3
             let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            // La mira aparece por encima del dedo para que no la tape; menos en una diana chica.
+            let fingerOffset = min(70, side * 0.15)
 
             ZStack {
                 Canvas { ctx, _ in
@@ -352,7 +352,7 @@ enum DartboardRenderer {
 
         // Alambres
         let wire = GraphicsContext.Shading.color(Arcade.darkGray)
-        let wireWidth: CGFloat = 2
+        let wireWidth: CGFloat = 3
         for r in [1, DartsBoard.doubleInner, DartsBoard.tripleOuter, DartsBoard.tripleInner, DartsBoard.outerBullRadius, DartsBoard.bullRadius] {
             ctx.stroke(circle(r), with: wire, lineWidth: wireWidth)
         }
