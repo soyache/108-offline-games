@@ -41,7 +41,7 @@ enum LadrillosPower: CaseIterable {
         case .wide: Arcade.cyan
         case .slow: Arcade.magenta
         case .multi: Arcade.yellow
-        case .life: Arcade.magenta
+        case .life: Arcade.green
         }
     }
 }
