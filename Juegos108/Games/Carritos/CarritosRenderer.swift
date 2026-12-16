@@ -357,7 +357,7 @@ struct CarritosRenderer {
                 banner(ctx, "¡Choque!", CGPoint(x: size.width / 2, y: horizon + 70), Retro.red, shade: Retro.yellow)
             }
         } else if engine.time < 2.2 && Int(engine.time * 4) % 2 == 0 || engine.time < 1.2 {
-            banner(ctx, "¡Arranca!", CGPoint(x: size.width / 2, y: horizon + 80), Retro.yellow, shade: Retro.red, subtitle: "Toca izquierda o derecha")
+            banner(ctx, "¡Arranca!", CGPoint(x: size.width / 2, y: horizon * 0.3), Retro.yellow, shade: Retro.red, subtitle: "Toca izquierda o derecha")
         }
     }
 
