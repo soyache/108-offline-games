@@ -14,12 +14,12 @@ struct CarritosRenderer {
     /// Escala de perspectiva a la distancia `z`.
     private func s(_ z: Double) -> CGFloat { CGFloat(depth / (max(z, -depth * 0.9) + depth)) }
 
-    private var curve: Double { sin(engine.distance * 0.0035) * 0.9 + sin(engine.distance * 0.0011) * 0.5 }
+    private var curve: Double { sin(engine.distance * 0.0022) * 0.6 + sin(engine.distance * 0.0009) * 0.4 }
 
     /// Punto en pantalla del carril `x` a la distancia `z`.
     private func project(x: Double, z: Double, width: CGFloat) -> CGPoint {
         let k = s(z)
-        let bend = CGFloat(curve) * pow(1 - k, 2) * 230
+        let bend = CGFloat(curve) * pow(1 - k, 2) * 120
         return CGPoint(x: width / 2 + bend + CGFloat(x) * laneWidth * k, y: horizon + (bottom - horizon) * k)
     }
 
@@ -130,12 +130,29 @@ struct CarritosRenderer {
             quad(-half - 0.55, half + 0.55, slice.odd ? Color(hex: 0x00E5FF).opacity(0.22) : Color(hex: 0xFF3B8D).opacity(0.22))
             quad(-half - 0.22, half + 0.22, slice.odd ? Color(hex: 0xFF3B5C) : Color(hex: 0xECEFF4))
             quad(-half, half, slice.odd ? Color(hex: 0x2B2D3B) : Color(hex: 0x272936))
-            if slice.odd {
+        }
+
+        // Rayas de los carriles: 3 unidades pintadas cada 8, sin importar las franjas de la orilla.
+        let dash = 8.0
+        let dashOffset = engine.distance.truncatingRemainder(dividingBy: dash)
+        var dz = -dashOffset
+        while dz < CarritosEngine.spawnZ {
+            let z1 = max(0, dz), z2 = dz + 3
+            if z2 > 0 {
+                let n = project(x: 0, z: z1, width: size.width), f = project(x: 0, z: z2, width: size.width)
+                let kn = s(z1), kf = s(z2)
                 for lane in 1..<CarritosEngine.lanes {
-                    let lx = Double(lane) - half
-                    quad(lx - 0.025, lx + 0.025, .white.opacity(0.8))
+                    let lx = CGFloat(Double(lane) - half)
+                    var p = Path()
+                    p.move(to: CGPoint(x: n.x + (lx - 0.025) * laneWidth * kn, y: n.y))
+                    p.addLine(to: CGPoint(x: n.x + (lx + 0.025) * laneWidth * kn, y: n.y))
+                    p.addLine(to: CGPoint(x: f.x + (lx + 0.025) * laneWidth * kf, y: f.y))
+                    p.addLine(to: CGPoint(x: f.x + (lx - 0.025) * laneWidth * kf, y: f.y))
+                    p.closeSubpath()
+                    ctx.fill(p, with: .color(.white.opacity(0.85)))
                 }
             }
+            dz += dash
         }
 
         // Faros de tu carrito sobre el asfalto.
@@ -236,10 +253,8 @@ struct CarritosRenderer {
         let lightY = truck ? -h * 0.3 : -h * 0.5
         for side in [-1.0, 1.0] as [CGFloat] {
             let r = CGRect(x: side > 0 ? w * 0.28 : -w * 0.46, y: lightY, width: w * 0.18, height: max(2, h * 0.1))
-            c.drawLayer { l in
-                l.addFilter(.shadow(color: Color(hex: 0xFF2244), radius: max(2, 10 * k)))
-                l.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(Color(hex: 0xFF3B5C)))
-            }
+            c.fill(Path(r.insetBy(dx: -w * 0.04, dy: -h * 0.05)), with: .color(Color(hex: 0xFF2244).opacity(0.35)))
+            c.fill(Path(r), with: .color(Color(hex: 0xFF3B5C)))
         }
         if isPlayer && engine.speed > 90 && !engine.crashed {
             let flick = CGFloat(0.6 + 0.4 * sin(engine.time * 50))

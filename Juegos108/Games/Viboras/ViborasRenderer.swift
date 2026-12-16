@@ -10,6 +10,7 @@ struct ViborasRenderer {
     let now: Double
 
     private var world: CGRect { layout.world }
+    private var hud: CGRect { layout.hud }
     private var scale: CGFloat {
         engine.cameraZoom * min(world.width, world.height) / 640
     }
@@ -244,24 +245,24 @@ struct ViborasRenderer {
         let resolved = ctx.resolve(text.font(.system(size: 10, weight: .heavy, design: .rounded)).monospacedDigit())
         let sz = resolved.measure(in: CGSize(width: 400, height: 40))
         // Centrado, pero sin chocar con el botón de salir ni con la tabla.
-        let x = max(world.minX + 56, min(world.midX - sz.width / 2, world.maxX - leaderboardWidth - 20 - sz.width - 16))
-        let rect = CGRect(x: x, y: world.minY + 10, width: sz.width + 16, height: sz.height + 8)
-        if rect.maxX < world.maxX - leaderboardWidth - 12 {
+        let x = max(hud.minX + 56, min(hud.midX - sz.width / 2, hud.maxX - leaderboardWidth - 20 - sz.width - 16))
+        let rect = CGRect(x: x, y: hud.minY + 10, width: sz.width + 16, height: sz.height + 8)
+        if rect.maxX < hud.maxX - leaderboardWidth - 12 {
             panel(ctx, rect, radius: rect.height / 2)
             ctx.draw(resolved, at: CGPoint(x: rect.midX, y: rect.midY))
         }
     }
 
-    private var leaderboardWidth: CGFloat { min(168, max(128, world.width * 0.36)) }
+    private var leaderboardWidth: CGFloat { min(168, max(128, hud.width * 0.36)) }
 
     private func drawLeaderboard(_ ctx: GraphicsContext) {
         let rows = engine.leaderboard
-        let rowH: CGFloat = world.height < 420 ? 13 : 15
-        let shown = world.height < 360 ? Array(rows.prefix(5)) : rows
+        let rowH: CGFloat = hud.height < 420 ? 13 : 15
+        let shown = hud.height < 360 ? Array(rows.prefix(5)) : rows
         let you = rows.contains(where: \.isPlayer) ? nil : engine.player.flatMap { p in p.alive ? p : nil }
         let width = leaderboardWidth
         let height = 26 + CGFloat(shown.count) * rowH + (you != nil ? rowH + 6 : 0) + 6
-        let rect = CGRect(x: world.maxX - width - 10, y: world.minY + 10, width: width, height: height)
+        let rect = CGRect(x: hud.maxX - width - 10, y: hud.minY + 10, width: width, height: height)
         panel(ctx, rect)
         ctx.draw(Text("CLASIFICACIÓN").font(.system(size: 10, weight: .black, design: .rounded)).foregroundColor(Theme.accent),
                  at: CGPoint(x: rect.minX + 10, y: rect.minY + 13), anchor: .leading)
@@ -292,7 +293,7 @@ struct ViborasRenderer {
 
     private func drawScore(_ ctx: GraphicsContext) {
         guard let p = engine.player else { return }
-        let origin = CGPoint(x: world.minX + 14, y: world.minY + 56)
+        let origin = CGPoint(x: hud.minX + 14, y: hud.minY + 56)
         ctx.draw(Text("LONGITUD").font(.system(size: 10, weight: .black, design: .rounded)).foregroundColor(.white.opacity(0.55)),
                  at: origin, anchor: .topLeading)
         ctx.draw(Text("\(p.alive ? p.score : engine.finalScore)").font(Theme.titleFont(28)).foregroundColor(.white).monospacedDigit(),
@@ -305,8 +306,8 @@ struct ViborasRenderer {
     }
 
     private func drawFeed(_ ctx: GraphicsContext) {
-        var y = world.minY + (engine.player == nil ? 56 : 124)
-        let maxWidth = max(120, world.width - leaderboardWidth - 40)
+        var y = hud.minY + (engine.player == nil ? 56 : 124)
+        let maxWidth = max(120, hud.width - leaderboardWidth - 40)
         for item in engine.feed {
             let age = engine.time - item.time
             let alpha = age > 5.5 ? max(0, (7 - age) / 1.5) : 1
@@ -319,8 +320,8 @@ struct ViborasRenderer {
             let sz = resolved.measure(in: CGSize(width: maxWidth, height: 30))
             var c = ctx
             c.opacity = alpha
-            panel(c, CGRect(x: world.minX + 10, y: y, width: sz.width + 14, height: sz.height + 6), radius: 7)
-            c.draw(resolved, at: CGPoint(x: world.minX + 17, y: y + 3), anchor: .topLeading)
+            panel(c, CGRect(x: hud.minX + 10, y: y, width: sz.width + 14, height: sz.height + 6), radius: 7)
+            c.draw(resolved, at: CGPoint(x: hud.minX + 17, y: y + 3), anchor: .topLeading)
             y += sz.height + 10
         }
     }
@@ -389,7 +390,7 @@ struct ViborasRenderer {
 
     private func drawConnecting(_ ctx: GraphicsContext) {
         ctx.fill(Path(world), with: .color(.black.opacity(0.55)))
-        let c = CGPoint(x: world.midX, y: world.midY)
+        let c = CGPoint(x: hud.midX, y: hud.midY)
         let card = CGRect(x: c.x - 140, y: c.y - 78, width: 280, height: 156)
         panel(ctx, card, radius: 22)
         // Rueda de carga.
@@ -402,7 +403,7 @@ struct ViborasRenderer {
         let line1 = t < 0.9 ? "Buscando sala…" : (t < 1.8 ? "Conectando a \(engine.server)…" : "Entrando a la partida…")
         ctx.draw(Text(line1).font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundColor(.white),
                  at: CGPoint(x: c.x, y: card.minY + 80))
-        ctx.draw(Text("Sala #\(engine.roomNumber)  ·  \(found)/\(engine.aliveCount + 1) jugadores").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.6)).monospacedDigit(),
+        ctx.draw(Text(verbatim: "Sala #\(engine.roomNumber)  ·  \(found)/\(engine.aliveCount + 1) jugadores").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.6)).monospacedDigit(),
                  at: CGPoint(x: c.x, y: card.minY + 106))
         ctx.draw(Text("ping \(engine.ping) ms").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundColor(Color(hex: 0x3DDC84)),
                  at: CGPoint(x: c.x, y: card.minY + 128))
@@ -413,7 +414,7 @@ struct ViborasRenderer {
         var c = ctx
         c.opacity = min(1, age / 0.4)
         c.fill(Path(world), with: .color(Color(hex: 0x3A0716).opacity(0.35)))
-        let center = CGPoint(x: world.midX, y: world.midY)
+        let center = CGPoint(x: hud.midX, y: hud.midY)
         c.draw(Text(engine.killerName.map { "Te eliminó \($0)" } ?? "¡Chocaste con el borde!")
                 .font(Theme.titleFont(24)).foregroundColor(.white),
                at: CGPoint(x: center.x, y: center.y - 18))

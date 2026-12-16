@@ -266,7 +266,7 @@ struct EscuadronRenderer {
             var name = c
             name.translateBy(x: pad.stick.x, y: pad.stick.y)
             name.rotate(by: .radians(pad.rotation))
-            name.draw(Text(dead ? "\(ship.name) · derribado" : ship.name).font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundColor(color),
+            name.draw(Text(dead ? "✕ \(ship.name)" : ship.name).font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundColor(color),
                       at: CGPoint(x: 0, y: -r - 12))
         }
     }

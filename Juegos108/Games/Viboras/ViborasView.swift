@@ -7,29 +7,36 @@ import SwiftUI
 /// - iPhone Duo como libro: arena completa, el turbo y el minimapa quedan a cada lado del pliegue.
 struct ViborasLayout: Equatable {
     var world: CGRect = .zero
+    /// Parte de la arena libre de cámaras y bordes: ahí va el marcador.
+    var hud: CGRect = .zero
     var controls: CGRect?
     var boostCenter: CGPoint = .zero
     var boostRadius: CGFloat = 38
     var minimapCenter: CGPoint = .zero
     var minimapRadius: CGFloat = 60
 
-    init(size: CGSize, fold: CGRect?) {
+    init(size: CGSize, fold: CGRect?, insets: EdgeInsets = EdgeInsets()) {
         let full = CGRect(origin: .zero, size: size)
+        let safe = CGRect(x: insets.leading, y: insets.top,
+                          width: max(0, size.width - insets.leading - insets.trailing),
+                          height: max(0, size.height - insets.top - insets.bottom))
         world = full
+        hud = safe
         let shortSide = min(size.width, size.height)
         boostRadius = min(max(shortSide * 0.09, 32), 46)
         minimapRadius = min(max(shortSide * 0.12, 42), 74)
 
         if let fold, fold.intersects(full), !fold.isVerticalFold {
             world = CGRect(x: 0, y: 0, width: size.width, height: max(0, fold.minY))
-            let pad = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY))
+            hud = world.intersection(safe)
+            let pad = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY)).intersection(safe)
             controls = pad
             boostRadius = min(max(pad.height * 0.24, 36), 60)
             boostCenter = CGPoint(x: pad.maxX - 28 - boostRadius, y: pad.midY)
         } else {
-            boostCenter = CGPoint(x: world.minX + 22 + boostRadius, y: world.maxY - 22 - boostRadius)
+            boostCenter = CGPoint(x: hud.minX + 22 + boostRadius, y: hud.maxY - 22 - boostRadius)
         }
-        minimapCenter = CGPoint(x: world.maxX - 14 - minimapRadius, y: world.maxY - 14 - minimapRadius)
+        minimapCenter = CGPoint(x: hud.maxX - 14 - minimapRadius, y: hud.maxY - 14 - minimapRadius)
     }
 }
 
@@ -98,8 +105,8 @@ struct ViborasView: View {
     private var running: Bool { session.isRunning && !paused }
 
     var body: some View {
-        GeometryReader { proxy in
-            let layout = ViborasLayout(size: proxy.size, fold: proxy.foldFrame)
+        RetroFullBleed { proxy, insets in
+            let layout = ViborasLayout(size: proxy.size, fold: proxy.foldFrame, insets: insets)
             TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
                 Canvas { ctx, size in
                     let dt = clock.delta(now: timeline.date, paused: !running)

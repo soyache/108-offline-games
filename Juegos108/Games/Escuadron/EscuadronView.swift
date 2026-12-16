@@ -21,7 +21,29 @@ struct EscuadronLayout: Equatable {
     var console: CGRect?
     var pads: [EscuadronPad] = []
 
-    init(size: CGSize, fold: CGRect?, humanSeats: [Int]) {
+    init(size full: CGSize, fold: CGRect?, humanSeats: [Int], insets: EdgeInsets) {
+        // La arena ocupa toda la pantalla; los mandos van dentro de la zona segura.
+        let safe = CGRect(x: insets.leading, y: insets.top,
+                          width: max(0, full.width - insets.leading - insets.trailing),
+                          height: max(0, full.height - insets.top - insets.bottom))
+        let localFold = fold.map { $0.offsetBy(dx: -safe.minX, dy: -safe.minY) }
+        self.init(size: safe.size, fold: localFold, humanSeats: humanSeats)
+        let dx = safe.minX, dy = safe.minY
+        pads = pads.map { p in
+            var p = p
+            p.stick = CGPoint(x: p.stick.x + dx, y: p.stick.y + dy)
+            p.fire = CGPoint(x: p.fire.x + dx, y: p.fire.y + dy)
+            return p
+        }
+        if let c = console {
+            arena = CGRect(x: 0, y: 0, width: full.width, height: c.minY + dy)
+            console = c.offsetBy(dx: dx, dy: dy)
+        } else {
+            arena = CGRect(origin: .zero, size: full)
+        }
+    }
+
+    private init(size: CGSize, fold: CGRect?, humanSeats: [Int]) {
         let full = CGRect(origin: .zero, size: size)
         arena = full
         guard size.width > 0, size.height > 0 else { return }
@@ -127,8 +149,8 @@ struct EscuadronView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let layout = EscuadronLayout(size: proxy.size, fold: proxy.foldFrame, humanSeats: humanSeats)
+        RetroFullBleed { proxy, insets in
+            let layout = EscuadronLayout(size: proxy.size, fold: proxy.foldFrame, humanSeats: humanSeats, insets: insets)
             TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { timeline in
                 Canvas { ctx, size in
                     let renderer = EscuadronRenderer(engine: engine, layout: layout, input: input)

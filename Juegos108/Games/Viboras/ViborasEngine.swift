@@ -210,7 +210,8 @@ final class ViborasEngine {
     func join() {
         guard phase == .connecting else { return }
         let p = safeSpawnPoint(minDistance: 420)
-        let a = Double.random(in: 0..<(2 * .pi), using: &rng)
+        // Empieza mirando más o menos hacia el centro, lejos del borde.
+        let a = atan2(-Double(p.y), -Double(p.x)) + Double.random(in: -0.8...0.8, using: &rng)
         let s = ViborasSnake(id: takeID(), name: playerName, isPlayer: true, skin: ViborasSkin(body: playerColor, stripe: .black.opacity(0.28), glow: playerColor), at: p, angle: a, mass: 20, skill: 1, aggression: 0)
         snakes.append(s)
         camera = p
@@ -440,7 +441,13 @@ final class ViborasEngine {
             }
             if let killer { dying.append((a, killer)) }
         }
-        for (victim, killer) in dying where victim.alive {
+        // Choque de frente entre dos: gana la más grande (la otra se vuelve comida).
+        var spared = Set<Int>()
+        for (a, killer) in dying {
+            guard let b = killer, dying.contains(where: { $0.0 === b && $0.1 === a }) else { continue }
+            spared.insert(a.mass >= b.mass ? a.id : b.id)
+        }
+        for (victim, killer) in dying where victim.alive && !spared.contains(victim.id) {
             kill(victim, by: killer)
         }
     }
