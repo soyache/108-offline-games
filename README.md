@@ -13,8 +13,13 @@ Colección de juegos clásicos **offline** para iPhone, nativa en SwiftUI y opti
 
 | Juego | Modo | Bot |
 |---|---|---|
+| Batalla naval | Duelo por turnos (pasa el teléfono) | Sí |
+| Conecta 4 | Duelo por turnos | Sí |
+| Damas | Duelo por turnos | Sí |
 | Gato (X y 0) | Duelo por turnos | Sí |
 | Ping Pong | Duelo cara a cara, multitáctil | Sí |
+| Puntos y cajas | Duelo por turnos | Sí |
+| Reversi | Duelo por turnos | Sí |
 | Dardos 301 | Duelo por turnos | Sí |
 
 Próximamente: más duelos, y clásicos de un jugador (bloques, laberinto, naves, ladrillos…).
