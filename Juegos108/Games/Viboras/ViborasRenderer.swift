@@ -327,7 +327,8 @@ struct ViborasRenderer {
                 let c = CGPoint(x: pad.minX + pad.width * 0.32, y: pad.midY)
                 let r = min(pad.height * 0.32, 70)
                 ctx.stroke(Path(CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Retro.blue), lineWidth: 3)
-                ctx.draw(text("Desliza para girar", 13, Retro.cyan), at: c)
+                ctx.draw(text("Desliza", 13, Retro.cyan), at: CGPoint(x: c.x, y: c.y - 10))
+                ctx.draw(text("para girar", 13, Retro.cyan), at: CGPoint(x: c.x, y: c.y + 10))
             }
             return
         }
