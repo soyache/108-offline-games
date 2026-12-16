@@ -10,8 +10,13 @@ enum GameRegistry {
 
     // MARK: Duelos (orden alfabético)
     static let duels: [GameDefinition] = [
+        AirHockeyModule.definition,
         DartsModule.definition,
+        LightCyclesModule.definition,
+        PenaltiesModule.definition,
         PongModule.definition,
+        RPSModule.definition,
+        TanksModule.definition,
         TicTacToeModule.definition,
     ]
 

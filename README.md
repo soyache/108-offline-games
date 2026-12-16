@@ -16,6 +16,11 @@ Colección de juegos clásicos **offline** para iPhone, nativa en SwiftUI y opti
 | Gato (X y 0) | Duelo por turnos | Sí |
 | Ping Pong | Duelo cara a cara, multitáctil | Sí |
 | Dardos 301 | Duelo por turnos | Sí |
+| Air Hockey | Duelo cara a cara, multitáctil | Sí |
+| Tanques | Duelo por turnos (artillería con viento) | Sí |
+| Snake duelo | Duelo cara a cara (motos de luz) | Sí |
+| Piedra, papel o tijera | Duelo cara a cara, elección secreta | Sí |
+| Penales | Duelo cara a cara, tanda de 5 + muerte súbita | Sí |
 
 Próximamente: más duelos, y clásicos de un jugador (bloques, laberinto, naves, ladrillos…).
 
