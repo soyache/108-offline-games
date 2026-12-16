@@ -1,0 +1,214 @@
+import Observation
+import SwiftUI
+import UIKit
+
+/// Quién decide cómo se acomoda la pantalla al mover el teléfono.
+enum ModoGiro: String, CaseIterable, Identifiable {
+    /// En los menús gira; al empezar una partida se queda como estaba.
+    case fijo
+    case vertical
+    case horizontal
+    case automatico
+
+    var id: String { rawValue }
+
+    var titulo: String {
+        switch self {
+        case .fijo: "Fijo al jugar"
+        case .vertical: "Siempre vertical"
+        case .horizontal: "Siempre acostado"
+        case .automatico: "Automático"
+        }
+    }
+
+    var detalle: String {
+        switch self {
+        case .fijo: "La partida se queda como la empezaste, aunque muevas el teléfono."
+        case .vertical: "Las partidas siempre de pie."
+        case .horizontal: "Las partidas siempre de lado."
+        case .automatico: "La pantalla gira con el teléfono, también al jugar."
+        }
+    }
+
+    func acepta(_ posicion: UIInterfaceOrientation) -> Bool {
+        switch self {
+        case .vertical: !posicion.isLandscape
+        case .horizontal: posicion.isLandscape
+        case .fijo, .automatico: true
+        }
+    }
+
+    var mascara: UIInterfaceOrientationMask {
+        switch self {
+        case .vertical: .portrait
+        case .horizontal: .landscape
+        case .fijo, .automatico: .all
+        }
+    }
+}
+
+/// Giro de la pantalla: el modo elegido en Ajustes y el bloqueo mientras se juega.
+///
+/// Con el iPhone Duo abierto iOS deja bloquear la pantalla pero no cambiarla de posición. Ahí la app gira
+/// ella misma la partida (`giroPropio`, lo aplica `GameHostView`).
+@MainActor
+@Observable
+final class Giro {
+    static let shared = Giro()
+    static let key = "modoGiro"
+
+    var modo: ModoGiro {
+        didSet {
+            defaults.set(modo.rawValue, forKey: Self.key)
+            aplicar()
+        }
+    }
+    /// La única posición permitida durante la partida, o `nil` si no está bloqueada.
+    private(set) var fija: UIInterfaceOrientationMask?
+    /// Grados que la app gira la partida por su cuenta (0, 90 o -90).
+    private(set) var giroPropio: Double = 0
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        modo = defaults.string(forKey: Self.key).flatMap(ModoGiro.init) ?? .fijo
+    }
+
+    var permitidas: UIInterfaceOrientationMask { fija ?? modo.mascara }
+    var estaBloqueado: Bool { fija != nil }
+
+    func empiezaPartida() { empiezaPartida(en: actual) }
+
+    func empiezaPartida(en actual: UIInterfaceOrientation) {
+        guard modo != .automatico else { return }
+        poner(modo.acepta(actual) ? actual : contraria(de: actual), desde: actual)
+    }
+
+    func terminaPartida() {
+        fija = nil
+        giroPropio = 0
+        aplicar()
+    }
+
+    /// De vertical a acostado y al revés, sin mover el teléfono. Vale hasta salir de la partida.
+    func girar() { girar(desde: actual) }
+
+    func girar(desde actual: UIInterfaceOrientation) {
+        if giroPropio != 0 {
+            giroPropio = 0
+        } else {
+            poner(contraria(de: actual), desde: actual)
+        }
+    }
+
+    /// Le pide al sistema la posición de `permitidas`. En los menús con el Duo abierto iOS no hace caso.
+    func aplicar() {
+        guard let escena else { return }
+        avisar(escena)
+        guard fija == nil, !modo.acepta(actual) else { return }
+        escena.requestGeometryUpdate(.iOS(interfaceOrientations: permitidas)) { _ in }
+    }
+
+    /// Al abrir o plegar el Duo iOS acomoda la pantalla por su cuenta: la partida se queda en la posición
+    /// nueva, o vuelve a la elegida en Ajustes.
+    func cambioDePantalla() {
+        let actual = actual
+        guard let fija, !fija.contains(Self.mascara(actual)) else { return }
+        giroPropio = 0
+        empiezaPartida(en: actual)
+    }
+
+    private func poner(_ posicion: UIInterfaceOrientation, desde actual: UIInterfaceOrientation) {
+        fija = Self.mascara(posicion)
+        giroPropio = 0
+        guard let escena else { return }
+        avisar(escena)
+        guard posicion != actual else { return }
+        escena.requestGeometryUpdate(.iOS(interfaceOrientations: Self.mascara(posicion))) { _ in
+            Task { @MainActor in self.girarPorMiCuenta(hacia: posicion) }
+        }
+    }
+
+    /// El sistema no quiso: la pantalla se queda donde está y se gira la partida.
+    private func girarPorMiCuenta(hacia posicion: UIInterfaceOrientation) {
+        guard fija == Self.mascara(posicion), let escena else { return }
+        fija = Self.mascara(actual)
+        giroPropio = Self.diferencia(de: actual, a: posicion)
+        avisar(escena)
+    }
+
+    /// De pie si está acostada, y al revés.
+    private func contraria(de actual: UIInterfaceOrientation) -> UIInterfaceOrientation {
+        actual.isLandscape ? .portrait : .landscapeRight
+    }
+
+    static func diferencia(de actual: UIInterfaceOrientation, a posicion: UIInterfaceOrientation) -> Double {
+        let giro = angulo(posicion) - angulo(actual)
+        return giro > 180 ? giro - 360 : (giro <= -180 ? giro + 360 : giro)
+    }
+
+    /// Giro de la pantalla respecto al teléfono de pie, en el sentido del reloj.
+    private static func angulo(_ o: UIInterfaceOrientation) -> Double {
+        switch o {
+        case .landscapeRight: 90
+        case .portraitUpsideDown: 180
+        case .landscapeLeft: -90
+        default: 0
+        }
+    }
+
+    static func mascara(_ o: UIInterfaceOrientation) -> UIInterfaceOrientationMask {
+        switch o {
+        case .landscapeLeft: .landscapeLeft
+        case .landscapeRight: .landscapeRight
+        case .portraitUpsideDown: .portraitUpsideDown
+        default: .portrait
+        }
+    }
+
+    private var actual: UIInterfaceOrientation { escena?.effectiveGeometry.interfaceOrientation ?? .portrait }
+
+    private var escena: UIWindowScene? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    }
+
+    private func avisar(_ escena: UIWindowScene) {
+        for window in escena.windows {
+            var vc = window.rootViewController
+            while let actual = vc {
+                actual.setNeedsUpdateOfSupportedInterfaceOrientations()
+                if #available(iOS 26.0, *) { actual.setNeedsUpdateOfPrefersInterfaceOrientationLocked() }
+                vc = actual.presentedViewController
+            }
+        }
+    }
+}
+
+/// SwiftUI no tiene cómo limitar las posiciones de la pantalla: lo pregunta el sistema por aquí.
+final class DelegadoApp: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Giro.shared.permitidas
+    }
+}
+
+/// Para el aviso de pausa: cambia entre vertical y acostado sin depender de cómo se sostiene el teléfono.
+struct BotonGirar: View {
+    var body: some View {
+        Button {
+            Haptics.selection()
+            Sonido.play(.seleccion)
+            Giro.shared.girar()
+        } label: {
+            HStack(spacing: 10) {
+                ArcadeSymbol(systemName: "arrow.clockwise").font(.system(size: 18, weight: .black))
+                Text("Girar").font(Arcade.font(17))
+            }
+            .foregroundStyle(Arcade.cyan)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .arcadeFrame(Arcade.cyan)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Girar pantalla")
+    }
+}

@@ -94,18 +94,15 @@ struct DotsAndBoxesView: View {
     }
 
     var body: some View {
-        FoldAwareSplit {
+        TableroDuelo(
+            session: session,
+            activeIndex: game.isOver ? nil : game.current,
+            detail: { "\(game.board.score(of: $0))" },
+            caption: { _ in "cuadros" },
+            message: message,
+            margen: 18
+        ) {
             DotsAndBoxesBoardView(game: game)
-                .padding(18)
-        } secondary: {
-            DuelHUD(
-                session: session,
-                activeIndex: game.isOver ? nil : game.current,
-                detail: { "\(game.board.score(of: $0))" },
-                caption: { _ in "cuadros" },
-                message: message
-            )
-            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

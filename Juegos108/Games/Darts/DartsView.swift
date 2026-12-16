@@ -232,6 +232,7 @@ struct DartsView: View {
             )
             .dejaEspacioSalir()
         }
+        .giraHacia(game.current, en: session)
         .onAppear { game.start() }
     }
 

@@ -37,9 +37,9 @@ enum GameCategory: String, Codable, CaseIterable {
 
 /// Cómo se reparten los jugadores alrededor del teléfono en un duelo.
 enum DuelSeating: String, Codable {
-    /// Se turnan el mismo teléfono (Gato, Dardos).
+    /// Toda la pantalla es de quien tiene el turno y se voltea hacia el otro lado al cambiar (Tanques, Dardos).
     case turns
-    /// Juegan a la vez, cada uno en un extremo de la pantalla (Pong).
+    /// Cada uno tiene su extremo de la pantalla, siempre mirando hacia su lado (Pong, Damas).
     case faceToFace
 }
 

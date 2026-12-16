@@ -142,18 +142,15 @@ struct CheckersView: View {
     }
 
     var body: some View {
-        FoldAwareSplit {
+        TableroDuelo(
+            session: session,
+            activeIndex: game.isOver ? nil : game.current,
+            detail: { "\(game.board.count(of: $0))" },
+            caption: { _ in "fichas" },
+            message: message,
+            margen: 14
+        ) {
             CheckersBoardView(game: game)
-                .padding(14)
-        } secondary: {
-            DuelHUD(
-                session: session,
-                activeIndex: game.isOver ? nil : game.current,
-                detail: { "\(game.board.count(of: $0))" },
-                caption: { _ in "fichas" },
-                message: message
-            )
-            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

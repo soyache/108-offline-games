@@ -7,6 +7,8 @@ struct GameHostView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmExit = false
 
+    private var giroPropio: Double { session.sePuedeGirar ? Giro.shared.giroPropio : 0 }
+
     var body: some View {
         // El `NavigationStack` está por la barra lateral del iPhone Duo plegado; en lo demás no se ve.
         NavigationStack {
@@ -27,11 +29,14 @@ struct GameHostView: View {
         .animation(.linear(duration: 0.14), value: session.outcome)
         .arcadeDialog(
             "¿Salir de la partida?", isPresented: $confirmExit, message: "La ronda actual no se guardará.",
-            confirm: "Salir", cancel: "Seguir", muestraSonido: true
+            confirm: "Salir", cancel: "Seguir", muestraAjustes: true, seGira: session.sePuedeGirar,
+            giro: session.giroDelTurno + giroPropio
         ) { exit() }
         .scanlines()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        .onAppear { Giro.shared.empiezaPartida() }
+        .onDisappear { Giro.shared.terminaPartida() }
     }
 
     private func exit() {
@@ -68,11 +73,31 @@ private struct MesaDeJuego: View {
     let session: GameSession
     let onExit: () -> Void
     @Environment(\.barraLateral) private var barraLateral
+    @Environment(\.accessibilityReduceMotion) private var quieto
 
     var body: some View {
         ZStack {
             AppBackground()
+            GeometryReader { proxy in
+                // Medio doblado cada mitad va de un lado del pliegue: ahí no se gira.
+                let giro = session.sePuedeGirar && proxy.foldFrame == nil ? Giro.shared.giroPropio : 0
+                // Los marcos van siempre (vacíos sin giro) para no reiniciar la partida al girarla.
+                mesa
+                    .rotationEffect(.degrees(session.giroDelTurno))
+                    .animation(quieto ? nil : .linear(duration: 0.3), value: session.giroDelTurno)
+                    .environment(\.giroDeMesa, giro)
+                    .frame(width: giro == 0 ? nil : proxy.size.height, height: giro == 0 ? nil : proxy.size.width)
+                    .rotationEffect(.degrees(giro))
+                    .frame(width: giro == 0 ? nil : proxy.size.width, height: giro == 0 ? nil : proxy.size.height)
+            }
+        }
+        // La barra lateral viene con un margen arriba que la pantalla plegada no necesita.
+        .ignoresSafeArea(.container, edges: barraLateral ? .top : [])
+        .barraDuo([AccionBarra(titulo: "Salir de la partida", simbolo: "xmark", corto: "Salir", accion: onExit)], lugar: .topBarLeading)
+    }
 
+    private var mesa: some View {
+        ZStack {
             session.definition.makeView(session)
                 .id(session.round)
                 .recibeImpactos()
@@ -88,9 +113,6 @@ private struct MesaDeJuego: View {
                 }
             }
         }
-        // La barra lateral viene con un margen arriba que la pantalla plegada no necesita.
-        .ignoresSafeArea(.container, edges: barraLateral ? .top : [])
-        .barraDuo([AccionBarra(titulo: "Salir de la partida", simbolo: "xmark", corto: "Salir", accion: onExit)], lugar: .topBarLeading)
     }
 
     private var closeButton: some View {
@@ -124,23 +146,33 @@ struct ResultOverlay: View {
             Color.black.opacity(0.7).ignoresSafeArea()
             if celebra { ConfetiPixel() }
 
-            VStack(spacing: 20) {
-                header
-                if session.players.count > 1 {
-                    SeriesScoreView(session: session)
-                }
-                VStack(spacing: 10) {
-                    Button(session.players.count > 1 ? "Revancha" : "Jugar otra vez", action: onRematch)
-                        .buttonStyle(PrimaryButtonStyle())
-                    Button("Salir", action: onExit)
-                        .buttonStyle(SecondaryButtonStyle())
+            GeometryReader { proxy in
+                let giro = session.sePuedeGirar ? Giro.shared.giroPropio : 0
+                let acostada = (proxy.size.width > proxy.size.height) == (giro == 0)
+                Girado(grados: giro + session.giroDelResultado(acostada: acostada)) {
+                    tarjeta.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .padding(24)
-            .frame(maxWidth: 380)
-            .arcadeFrame(frameColor, lineWidth: 4)
-            .padding(24)
         }
+    }
+
+    private var tarjeta: some View {
+        VStack(spacing: 20) {
+            header
+            if session.players.count > 1 {
+                SeriesScoreView(session: session)
+            }
+            VStack(spacing: 10) {
+                Button(session.players.count > 1 ? "Revancha" : "Jugar otra vez", action: onRematch)
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("Salir", action: onExit)
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 380)
+        .arcadeFrame(frameColor, lineWidth: 4)
+        .padding(24)
     }
 
     /// Hay confeti si ganó una persona o si cayó un récord.

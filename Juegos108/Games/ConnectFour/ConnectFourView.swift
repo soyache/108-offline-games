@@ -118,6 +118,7 @@ struct ConnectFourView: View {
             )
             .dejaEspacioSalir()
         }
+        .giraHacia(game.current, en: session, espera: .milliseconds(600))
         .onAppear { game.start() }
     }
 

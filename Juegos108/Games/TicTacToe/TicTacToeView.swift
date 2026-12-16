@@ -84,17 +84,14 @@ struct TicTacToeView: View {
     }
 
     var body: some View {
-        FoldAwareSplit {
+        TableroDuelo(
+            session: session,
+            activeIndex: game.isOver ? nil : game.current,
+            detail: { game.mark(for: $0) },
+            message: message,
+            margen: 16
+        ) {
             TicTacToeBoardView(game: game)
-                .padding(16)
-        } secondary: {
-            DuelHUD(
-                session: session,
-                activeIndex: game.isOver ? nil : game.current,
-                detail: { game.mark(for: $0) },
-                message: message
-            )
-            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

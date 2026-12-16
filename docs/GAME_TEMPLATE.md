@@ -19,7 +19,7 @@ enum MiJuegoModule: GameModule {
         colors: [Color(hex: 0x4D8BFF), Color(hex: 0x7A3DFF)],
         mode: .duel,                         // .duel o .solo
         category: .board,
-        seating: .turns,                     // .turns o .faceToFace
+        seating: .faceToFace,                // o .turns: ver "Dos personas" en CLAUDE.md
         supportsBots: true,
         rules: "Explica en 2–4 frases cómo se juega.",
         makeView: { session in AnyView(MiJuegoView(session: session)) }

@@ -17,6 +17,8 @@ Juegos108/
     Session/           GameSession (partida en curso), MatchSetupView (quién vs quién), GameHostView
     Duo/               FoldSupport: pliegue del iPhone Duo (FoldAwareSplit, proxy.foldFrame)
                        BarraDuo: barra lateral nativa con el Duo plegado (.barraDuo, \.barraLateral)
+                       CaraACara: dos personas, una a cada lado del teléfono (TableroDuelo, .giraHacia)
+                       Giro + PantallaConGiro: bloqueo y giro de la pantalla al jugar
     Input/             MultiTouchSurface (varios dedos a la vez)
     UI/                Theme, Haptics, PlayerAvatar, DuelHUD
     UI/Efectos/        Impacto (sacudida), Chispas, FxTablero, confeti
@@ -62,6 +64,25 @@ La vista recibe un `GameSession`:
 - Juegos en tiempo real: `TimelineView(.animation(paused: !session.isRunning))` + `Canvas`
   (`isRunning` es falso mientras se muestra "¿Salir de la partida?"; acota `dt` para no saltar al reanudar),
   con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).
+
+## Dos personas: nadie pasa el teléfono (obligatorio)
+
+En un duelo entre dos personas, el jugador 1 siempre está **enfrente** del jugador 0, al otro lado del teléfono.
+Elige `seating` en la `GameDefinition` (`Core/Duo/CaraACara.swift`):
+- `.faceToFace`: cada quien tiene su orilla mirando hacia él. Tableros: `TableroDuelo`. Otros: `MesaCaraACara`
+  (se diseña como pantalla alta, jugador 0 abajo y 1 arriba; acostado se acuesta sola).
+- `.turns`: solo si el juego tiene un arriba y un abajo (tanques, fichas que caen). Toda la pantalla se voltea
+  hacia quien juega con `.giraHacia(game.current, en: session)`.
+- Lo secreto (la flota de Naval) va oculto por defecto y se ve solo al arrastrar y mantener.
+- Contra la computadora nada se voltea (`session.esEntreDosPersonas`).
+
+Giro de la pantalla (`Core/Duo/Giro.swift`, opciones en Ajustes): al empezar la partida se bloquea.
+Con el Duo **abierto** iOS ignora `supportedInterfaceOrientations` y rechaza los pedidos de giro: solo respeta
+`prefersInterfaceOrientationLocked`, por eso las partidas se presentan con `.pantallaDeJuego` y no con
+`fullScreenCover` (no hereda el entorno). Si iOS no gira, `GameHostView` gira la partida (`giroPropio`).
+No cambies el arranque a `UIApplicationDelegate` puro: la app se cierra al ir al fondo después de actualizar.
+
+Para probar (solo Debug): `-demo 1 -jugar <id> -dos 1` abre un duelo entre dos personas; `-modoGiro horizontal` fuerza el giro.
 
 ## iPhone Duo (obligatorio)
 

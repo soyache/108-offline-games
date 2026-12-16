@@ -240,6 +240,7 @@ struct TanksView: View {
                 }
             }
         }
+        .giraHacia(game.current, en: session)
         .onAppear { game.start() }
     }
 

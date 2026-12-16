@@ -26,15 +26,17 @@ struct CatalogView: View {
             .barraDeSecciones()
             .conBarraDuo()
             .navigationDestination(for: String.self) { gameID in
-                if let definition = GameRegistry.definition(id: gameID) {
+                if gameID == AjustesView.ruta {
+                    AjustesView()
+                } else if let definition = GameRegistry.definition(id: gameID) {
                     MatchSetupView(definition: definition) { session in
                         activeSession = session
                     }
                 }
             }
         }
-        .fullScreenCover(item: $activeSession) { session in
-            GameHostView(session: session)
+        .pantallaDeJuego(item: $activeSession) { session in
+            GameHostView(session: session).environment(store)
         }
         #if DEBUG
         .onAppear {
@@ -55,6 +57,9 @@ struct CatalogView: View {
         .padding(.horizontal, 54)
         .frame(maxWidth: .infinity, minHeight: 44)
         .overlay(alignment: .trailing) { BotonSonido() }
+        .overlay(alignment: .leading) {
+            ArcadeIconButton(symbol: "gearshape.fill", name: "Ajustes", color: Arcade.cyan) { path.append(AjustesView.ruta) }
+        }
         .padding(.top, 14)
     }
 

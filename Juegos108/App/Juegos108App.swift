@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct Juegos108App: App {
+    @UIApplicationDelegateAdaptor(DelegadoApp.self) private var delegado
     #if DEBUG
     @State private var store = DebugLaunch.isDemo ? ProfileStore.preview() : ProfileStore()
     #else

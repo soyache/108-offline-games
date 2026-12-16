@@ -359,7 +359,7 @@ struct KlondikeTableView: View {
     private func slot(symbol: String?, text: String? = nil, frame: CGRect) -> some View {
         Rectangle()
             .strokeBorder(Arcade.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            .background(Arcade.darkGreen.opacity(0.5))
+            .background(Arcade.darkGreen.opacity(0.5), ignoresSafeAreaEdges: [])
             .overlay {
                 if let symbol {
                     ArcadeSymbol(systemName: symbol)

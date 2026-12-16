@@ -101,7 +101,7 @@ struct RPSView: View {
     }
 
     var body: some View {
-        FaceOffLayout(sceneFraction: 0.3) { i in
+        FaceOffLayout(sceneFraction: 0.3, entreDosPersonas: session.esEntreDosPersonas) { i in
             RPSPanel(game: game, player: i)
         } scene: {
             RPSScene(game: game)

@@ -141,7 +141,7 @@ struct PenaltiesView: View {
     }
 
     var body: some View {
-        FaceOffLayout(sceneFraction: 0.32, wideSceneFraction: 0.42) { i in
+        FaceOffLayout(sceneFraction: 0.32, wideSceneFraction: 0.42, entreDosPersonas: session.esEntreDosPersonas) { i in
             PenaltiesPanel(game: game, player: i)
         } scene: {
             PenaltiesScene(game: game)

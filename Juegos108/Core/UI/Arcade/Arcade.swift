@@ -208,7 +208,7 @@ extension View {
     /// Pregunta con dos botones, en lugar de las alertas del sistema.
     func arcadeDialog(
         _ title: String, isPresented: Binding<Bool>, message: String? = nil,
-        confirm: String, cancel: String = "Cancelar", muestraSonido: Bool = false, action: @escaping () -> Void
+        confirm: String, cancel: String = "Cancelar", muestraAjustes: Bool = false, seGira: Bool = true, giro: Double = 0, action: @escaping () -> Void
     ) -> some View {
         overlay {
             if isPresented.wrappedValue {
@@ -231,13 +231,19 @@ extension View {
                             action()
                         }
                         .buttonStyle(SecondaryButtonStyle(color: Arcade.red))
-                        if muestraSonido { BotonSonido(conTexto: true) }
+                        if muestraAjustes {
+                            HStack(spacing: 12) {
+                                BotonSonido(conTexto: true)
+                                if seGira { BotonGirar() }
+                            }
+                        }
                     }
                     .multilineTextAlignment(.center)
                     .padding(22)
                     .frame(maxWidth: 380)
                     .arcadeFrame(Arcade.red, lineWidth: 4)
                     .padding(24)
+                    .rotationEffect(.degrees(giro))
                 }
                 .accessibilityAddTraits(.isModal)
                 .zIndex(100)

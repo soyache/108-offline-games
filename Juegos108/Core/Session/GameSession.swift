@@ -111,6 +111,13 @@ final class GameSession: Identifiable {
     /// `true` si hay al menos un bot.
     var hasBot: Bool { players.contains(where: \.isBot) }
 
+    /// Dos personas con el mismo teléfono, una enfrente de la otra.
+    var esEntreDosPersonas: Bool { players.count == 2 && !hasBot }
+
+    /// Hacia quién mira la pantalla en los juegos que se voltean por turnos (ver `giraHacia`).
+    private(set) var ladoActivo = 0
+    func mirar(a jugador: Int) { if ladoActivo != jugador { ladoActivo = jugador } }
+
     /// Termina la ronda con un ganador (índice en `players`).
     func finish(winner index: Int, scores: [Int]? = nil) {
         guard outcome == nil, !isAbandoned, players.indices.contains(index) else { return }

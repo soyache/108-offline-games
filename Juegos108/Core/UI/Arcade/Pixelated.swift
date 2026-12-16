@@ -7,7 +7,23 @@ extension View {
     /// No lo uses sobre textos de menos de 30 pt: ponlos por fuera con `Arcade.font`.
     /// La vista debe tener un tamaño definido por su contenedor (ocupa todo el que le den).
     func pixelated(_ block: CGFloat = 3) -> some View {
-        PixelatedHost(block: block, content: self)
+        modifier(Pixelado(block: block))
+    }
+}
+
+private struct Pixelado: ViewModifier {
+    let block: CGFloat
+    @Environment(\.giroDeMesa) private var giro
+
+    func body(content: Content) -> some View {
+        if giro == 0 {
+            PixelatedHost(block: block, content: content)
+        } else {
+            // La capa rasterizada se recorta si un ancestro la gira 90°: se endereza la capa y se gira lo de adentro.
+            Girado(grados: -giro) {
+                PixelatedHost(block: block, content: Girado(grados: giro) { content })
+            }
+        }
     }
 }
 

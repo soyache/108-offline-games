@@ -76,17 +76,28 @@ private struct BotonesBarraDuo: ViewModifier {
     let acciones: [AccionBarra]
     let lugar: ToolbarItemPlacement
     @Environment(\.barraLateral) private var barraLateral
+    @State private var estuvoAlFondo = false
+    /// Al volver del fondo el sistema deja en blanco los botones de la barra: con otro número son botones nuevos.
+    @State private var vuelta = 0
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content.toolbar {
                 if barraLateral {
-                    ForEach(acciones, id: \.estado) { accion in
-                        ToolbarItem(placement: lugar) { BotonBarra(accion: accion) }
+                    ForEach(acciones.map { (id: "\($0.estado)|\(vuelta)", accion: $0) }, id: \.id) { boton in
+                        ToolbarItem(placement: lugar) { BotonBarra(accion: boton.accion) }
                             .sharedBackgroundVisibility(.hidden)
                             .axisBehavior(.verticalPreferred)
                     }
                 }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                estuvoAlFondo = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                guard estuvoAlFondo else { return }
+                estuvoAlFondo = false
+                vuelta += 1
             }
         } else {
             content
