@@ -140,7 +140,7 @@ struct ReversiBoardView: View {
                 ForEach([2, 6], id: \.self) { r in
                     ForEach([2, 6], id: \.self) { c in
                         Rectangle().fill(.black)
-                            .frame(width: 9, height: 9)
+                            .frame(width: max(9, cell * 0.2), height: max(9, cell * 0.2))
                             .position(x: cell * CGFloat(c), y: cell * CGFloat(r))
                     }
                 }
@@ -177,8 +177,10 @@ struct ReversiBoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tablero de Reversi")
+        .boardAccessibility("Tablero de Reversi", rows: 8, columns: 8) { index in
+            if let owner = game.board.cells[index] { return "ficha de \(game.session.players[owner].name)" }
+            return game.legal.contains(index) && !game.currentIsBot ? "vacía, puedes jugar aquí" : "vacía"
+        } action: { game.tap($0) }
     }
 
     private func gridLines(side: CGFloat, cell: CGFloat) -> some View {
