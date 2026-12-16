@@ -339,7 +339,9 @@ private struct PenaltiesScene: View {
             ZStack {
                 Canvas { ctx, s in draw(ctx, size: s) }
                     .pixelated(3)
+                // Contra un bot no hay nadie arriba: el letrero siempre mira a la persona.
                 resultBanner
+                    .rotationEffect(.degrees(facingTop && game.session.players[1].isBot ? 180 : 0))
             }
             .rotationEffect(.degrees(facingTop ? 180 : 0))
         }
@@ -377,9 +379,11 @@ private struct PenaltiesScene: View {
         // Cielo negro detrás del arco
         ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: goal.maxY)), with: .color(.black))
         // Franjas de pasto
-        for k in 0..<8 where k % 2 == 0 {
-            let y = size.height * (0.45 + CGFloat(k) * 0.07)
-            ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height * 0.07)), with: .color(Arcade.green))
+        let band = max(12, size.height * 0.07)
+        var grassY = goal.maxY + band
+        while grassY < size.height {
+            ctx.fill(Path(CGRect(x: 0, y: grassY, width: size.width, height: band)), with: .color(Arcade.green))
+            grassY += band * 2
         }
 
         // Arco
@@ -441,9 +445,12 @@ private struct PenaltiesScene: View {
         ball.rotate(by: .degrees(Double(t) * 540))
         let ballRect = CGRect(x: -r, y: -r, width: r * 2, height: r * 2)
         ball.fill(Path(ellipseIn: ballRect), with: .color(.white))
-        var symbol = ball.resolve(Image(systemName: "soccerball"))
-        symbol.shading = .color(.black)
-        ball.draw(symbol, in: ballRect)
+        // Balón de píxeles: blanco con una mancha al centro y cuatro en la orilla.
+        func patch(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat) {
+            ball.fill(Path(CGRect(x: x * r - s * r / 2, y: y * r - s * r / 2, width: s * r, height: s * r)), with: .color(.black))
+        }
+        patch(0, 0, 0.55)
+        for (x, y) in [(-0.68, 0), (0.68, 0), (0, -0.68), (0, 0.68)] as [(CGFloat, CGFloat)] { patch(x, y, 0.3) }
     }
 
     private func drawKeeper(_ ctx: GraphicsContext, at p: CGPoint, height h: CGFloat, tilt: Double, color: Color) {
