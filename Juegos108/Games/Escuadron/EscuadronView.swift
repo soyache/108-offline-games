@@ -177,6 +177,7 @@ struct EscuadronView: View {
         }
         .onAppear {
             engine.onFinish = { [session] winner, scores in
+                guard !session.isAbandoned else { return }
                 session.finish(winner: winner, scores: scores)
             }
         }

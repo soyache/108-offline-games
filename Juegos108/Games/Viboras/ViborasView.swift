@@ -171,6 +171,7 @@ struct ViborasView: View {
     private func reportIfOver() {
         guard engine.phase == .dead, engine.time - engine.deathTime > 2.4, session.isPlaying, clock.markReported() else { return }
         let score = engine.finalScore
-        Task { @MainActor in session.finishSolo(score: score) }
+        guard !session.isAbandoned else { return }
+        session.finishSolo(score: score)
     }
 }
