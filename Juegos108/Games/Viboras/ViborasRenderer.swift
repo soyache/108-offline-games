@@ -205,6 +205,8 @@ struct ViborasRenderer {
         }
     }
 
+    /// Teléfono cerrado en vertical: la clasificación se queda corta y los avisos van debajo.
+    private var narrow: Bool { hud.width < 480 }
     private var leaderboardWidth: CGFloat { min(230, max(170, hud.width * 0.36)) }
 
     private func drawStatusPill(_ ctx: GraphicsContext) {
@@ -228,7 +230,7 @@ struct ViborasRenderer {
         let rows = engine.leaderboard
         let rowH: CGFloat = 18
         // En pantallas bajas, solo los primeros: lo importante es ver la arena.
-        let shown = Array(rows.prefix(hud.height < 620 ? 5 : 10))
+        let shown = Array(rows.prefix(hud.height < 620 || narrow ? 5 : 10))
         let you = shown.contains(where: \.isPlayer) ? nil : engine.player.flatMap { p in p.alive ? p : nil }
         let width = leaderboardWidth
         let height = 28 + CGFloat(shown.count) * rowH + (you != nil ? rowH + 6 : 0) + 6
@@ -266,14 +268,20 @@ struct ViborasRenderer {
         let value = p.alive ? p.score : engine.finalScore
         ctx.draw(text("\(value)", 30, Retro.red), at: CGPoint(x: origin.x + 2, y: origin.y + 18), anchor: .topLeading)
         ctx.draw(text("\(value)", 30, Retro.yellow), at: CGPoint(x: origin.x, y: origin.y + 16), anchor: .topLeading)
-        let rank = text("Puesto ", 13, Retro.cyan) + text("#\(engine.playerRank)", 13, Retro.yellow) + text(" de \(engine.aliveCount)  \(p.kills) elim", 13, Retro.cyan)
-        ctx.draw(rank, at: CGPoint(x: origin.x, y: origin.y + 54), anchor: .topLeading)
+        let rank = text("Puesto ", 13, Retro.cyan) + text("#\(engine.playerRank)", 13, Retro.yellow) + text(" de \(engine.aliveCount)", 13, Retro.cyan)
+        let kills = text("\(p.kills) elim", 13, Retro.cyan)
+        if narrow {
+            ctx.draw(rank, at: CGPoint(x: origin.x, y: origin.y + 54), anchor: .topLeading)
+            ctx.draw(kills, at: CGPoint(x: origin.x, y: origin.y + 72), anchor: .topLeading)
+        } else {
+            ctx.draw(rank + text("  ", 13, Retro.cyan) + kills, at: CGPoint(x: origin.x, y: origin.y + 54), anchor: .topLeading)
+        }
     }
 
     private func drawFeed(_ ctx: GraphicsContext) {
-        var y = hud.minY + (engine.player == nil ? 56 : 136)
-        let maxWidth = max(120, hud.width - leaderboardWidth - 40)
-        for item in engine.feed {
+        var y = hud.minY + (narrow ? 172 : engine.player == nil ? 56 : 136)
+        let maxWidth = max(120, hud.width - (narrow ? 0 : leaderboardWidth) - 40)
+        for item in engine.feed.suffix(narrow ? 3 : 5) {
             let age = engine.time - item.time
             if age > 6 && Int(now * 8) % 2 == 0 { continue }
             let color: Color = item.kind == 1 ? Retro.yellow : (item.kind == 2 ? Retro.cyan : .white)
@@ -282,7 +290,7 @@ struct ViborasRenderer {
             let sz = resolved.measure(in: CGSize(width: maxWidth, height: 40))
             let rect = CGRect(x: hud.minX + 10, y: y, width: sz.width + 14, height: sz.height + 8)
             Retro.panel(ctx, rect, border: item.kind == 1 ? Retro.yellow : Retro.darkBlue)
-            ctx.draw(resolved, at: CGPoint(x: rect.minX + 7, y: rect.minY + 4), anchor: .topLeading)
+            ctx.draw(resolved, in: CGRect(x: rect.minX + 7, y: rect.minY + 4, width: sz.width + 1, height: sz.height + 1))
             y += rect.height + 4
         }
     }
