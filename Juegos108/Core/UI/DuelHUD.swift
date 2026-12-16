@@ -45,8 +45,9 @@ struct DuelHUD: View {
     @ViewBuilder private var messageView: some View {
         if let message, !message.isEmpty {
             Text(message)
-                .font(.system(.headline, design: .rounded).weight(.bold))
-                .foregroundStyle(.white.opacity(0.9))
+                .font(Arcade.font(17))
+                .lineSpacing(4)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.2), value: message)
@@ -62,49 +63,42 @@ struct PlayerCard: View {
     var caption: String = ""
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 7) {
             HStack(spacing: 8) {
-                PlayerAvatar(player: player, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
+                PlayerAvatar(player: player, size: 36)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(player.name)
-                        .font(.system(.subheadline, design: .rounded).weight(.heavy))
-                        .foregroundStyle(.white)
+                        .font(Arcade.font(17))
+                        .foregroundStyle(player.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(isActive ? "▶ Turno" : "Ganó \(seriesWins)")
+                        .font(Arcade.font(10))
+                        .foregroundStyle(isActive ? .white : Arcade.gray)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text("Serie: \(seriesWins)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.secondaryText)
                 }
                 Spacer(minLength: 0)
             }
             if !detail.isEmpty {
                 Text(detail)
-                    .font(Theme.titleFont(30))
-                    .foregroundStyle(player.color)
-                    .contentTransition(.numericText())
+                    .font(Arcade.font(30))
+                    .foregroundStyle(isActive ? .white : player.color)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                    .minimumScaleFactor(0.4)
             }
             if !caption.isEmpty {
                 Text(caption)
-                    .font(.caption.weight(.semibold))
+                    .font(Arcade.font(10))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.6)
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(isActive ? player.color.opacity(0.22) : Color.white.opacity(0.05))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(isActive ? player.color : .white.opacity(0.1), lineWidth: isActive ? 2 : 1)
-        )
-        .shadow(color: isActive ? player.color.opacity(0.4) : .clear, radius: 10)
-        .scaleEffect(isActive ? 1.0 : 0.96)
-        .animation(.spring(duration: 0.3), value: isActive)
+        .arcadeFrame(isActive ? player.color : Arcade.darkGray, lineWidth: isActive ? 4 : 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue("Ganó \(seriesWins) en la serie")
     }
 }

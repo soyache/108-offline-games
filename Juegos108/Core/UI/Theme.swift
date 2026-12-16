@@ -1,23 +1,22 @@
 import SwiftUI
 
-/// Colores y estilos compartidos por toda la app.
-/// Los juegos pueden usar su propia paleta, pero el "marco" (menús, HUD, resultados) usa esto.
+/// Línea de diseño "Arcade 80": pantalla negra, letra de píxeles, marcos rectos de un solo
+/// color y nada de degradados, brillos ni esquinas redondas. Guía completa: `docs/ARCADE_80.md`.
 enum Theme {
-    static let accent = Color(hex: 0xFFC733)
-    static let backgroundTop = Color(hex: 0x0E1230)
-    static let backgroundBottom = Color(hex: 0x2A1245)
+    static let accent = Arcade.yellow
+    static let backgroundTop = Color.black
+    static let backgroundBottom = Color.black
 
     static var background: LinearGradient {
-        LinearGradient(colors: [backgroundTop, backgroundBottom], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [.black, .black], startPoint: .top, endPoint: .bottom)
     }
 
-    static let card = Color.white.opacity(0.07)
-    static let cardStroke = Color.white.opacity(0.12)
-    static let secondaryText = Color.white.opacity(0.65)
+    static let card = Color.black
+    static let cardStroke = Arcade.blue
+    static let secondaryText = Arcade.cyan
 
-    static func titleFont(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .heavy, design: .rounded)
-    }
+    /// Letra de píxeles para títulos y números. Igual que `Arcade.font`.
+    static func titleFont(_ size: CGFloat) -> Font { Arcade.font(size) }
 }
 
 extension Color {
@@ -36,20 +35,15 @@ extension Color {
 /// Fondo estándar de pantallas de la app.
 struct AppBackground: View {
     var body: some View {
-        Theme.background.ignoresSafeArea()
+        Color.black.ignoresSafeArea()
     }
 }
 
-/// Tarjeta translúcida reutilizable.
+/// Marco recto estándar (los radios de esquina se ignoran: en esta línea todo es cuadrado).
 struct CardBackground: ViewModifier {
     var cornerRadius: CGFloat = 20
     func body(content: Content) -> some View {
-        content
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Theme.cardStroke, lineWidth: 1)
-            )
+        content.arcadeFrame(Theme.cardStroke)
     }
 }
 
@@ -59,29 +53,39 @@ extension View {
     }
 }
 
-/// Botón grande principal ("¡A jugar!", "Revancha").
+/// Botón grande principal ("JUGAR", "REVANCHA"): bloque de color con canto naranja que se hunde.
 struct PrimaryButtonStyle: ButtonStyle {
     var color: Color = Theme.accent
+    var edge: Color = Arcade.orange
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.title3, design: .rounded).weight(.heavy))
+            .font(Arcade.font(26))
             .foregroundStyle(.black)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(color, in: Capsule())
-            .shadow(color: color.opacity(0.45), radius: configuration.isPressed ? 4 : 14, y: 4)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+            .padding(.vertical, 17)
+            .background(color)
+            .background(alignment: .topLeading) { edge.offset(x: 5, y: 5) }
+            .offset(x: configuration.isPressed ? 5 : 0, y: configuration.isPressed ? 5 : 0)
+            .padding([.trailing, .bottom], 5)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    var color: Color = Arcade.cyan
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.headline, design: .rounded).weight(.bold))
-            .foregroundStyle(.white)
+            .font(Arcade.font(18))
+            .foregroundStyle(configuration.isPressed ? .black : color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 10)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(Color.white.opacity(configuration.isPressed ? 0.2 : 0.12), in: Capsule())
+            .background(configuration.isPressed ? color : .black)
+            .overlay(Rectangle().strokeBorder(color, lineWidth: 3))
+            .contentShape(Rectangle())
     }
 }

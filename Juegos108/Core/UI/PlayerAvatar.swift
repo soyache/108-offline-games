@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Círculo con el color del jugador y su emoji o inicial.
+/// Muñeco de píxeles del color del jugador; si eligió un emoji, el emoji dentro de su marco.
 struct PlayerAvatar: View {
     let name: String
     let color: Color
@@ -8,36 +8,50 @@ struct PlayerAvatar: View {
     var isBot: Bool = false
     var size: CGFloat = 44
 
+    private static let person = [
+        "...PPPPPP...",
+        "..PPPPPPPP..",
+        ".PPPPPPPPPP.",
+        "PPPPPPPPPPPP",
+        "PPWWPPPPWWPP",
+        "PPWKPPPPWKPP",
+        "PPPPPPPPPPPP",
+        "PPPKPPPPKPPP",
+        "PPPPKKKKPPPP",
+        ".PPPPPPPPPP.",
+        "..PPPPPPPP..",
+        "...PPPPPP...",
+    ]
+    private static let robot = [
+        ".....PP.....",
+        ".....PP.....",
+        ".PPPPPPPPPP.",
+        ".PPPPPPPPPP.",
+        "PPKKKPPKKKPP",
+        "PPKWKPPKWKPP",
+        "PPKKKPPKKKPP",
+        ".PPPPPPPPPP.",
+        ".PPKPKPKPPP.",
+        ".PPPPPPPPPP.",
+        "...PP..PP...",
+        "..PPP..PPP..",
+    ]
+
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [color.opacity(0.95), color.opacity(0.55)],
-                        center: .topLeading, startRadius: 2, endRadius: size
-                    )
-                )
-            Circle().strokeBorder(.white.opacity(0.35), lineWidth: max(1, size / 30))
+        Group {
             if isBot {
-                Image(systemName: "cpu")
-                    .font(.system(size: size * 0.45, weight: .bold))
-                    .foregroundStyle(.white)
+                PixelSprite(rows: Self.robot, tint: color)
             } else if !emoji.isEmpty {
-                Text(emoji).font(.system(size: size * 0.52))
+                PixelEmoji(emoji: emoji)
+                    .padding(size * 0.14)
+                    .frame(width: size, height: size)
+                    .arcadeFrame(color, lineWidth: max(2, (size / 14).rounded()))
             } else {
-                Text(initial)
-                    .font(.system(size: size * 0.45, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                PixelSprite(rows: Self.person, tint: color)
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: color.opacity(0.5), radius: size / 6)
         .accessibilityHidden(true)
-    }
-
-    private var initial: String {
-        name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?"
     }
 }
 

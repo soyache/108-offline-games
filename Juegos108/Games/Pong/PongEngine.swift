@@ -245,89 +245,56 @@ final class PongEngine {
 
     // MARK: Dibujo
 
+    /// Cancha, paletas y pelota (va pixelado).
     func draw(_ ctx: GraphicsContext, size: CGSize) {
         guard L > 0 else { return }
         let full = CGRect(origin: .zero, size: size)
-        ctx.fill(
-            Path(roundedRect: full, cornerRadius: 24),
-            with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x06303A), Color(hex: 0x0B1D3A)]),
-                startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)
-            )
-        )
+        ctx.fill(Path(full), with: .color(.black))
+        ctx.stroke(Path(full.insetBy(dx: 3, dy: 3)), with: .color(Arcade.blue), lineWidth: 6)
 
-        // Zonas de cada jugador
-        for i in 0..<2 {
-            let u = i == 0 ? L * 0.125 : L * 0.875
-            let zone = screenRect(u: u, v: W / 2, du: L * 0.25, dv: W)
-            ctx.fill(Path(zone), with: .color(players[i].color.opacity(0.06)))
+        // Red de cuadros
+        let dash: CGFloat = 12
+        let count = max(1, Int(W / (dash * 2)))
+        for k in 0..<count {
+            let v = (CGFloat(k) + 0.5) * W / CGFloat(count)
+            ctx.fill(Path(screenRect(u: L / 2, v: v, du: 6, dv: dash)), with: .color(.white.opacity(0.8)))
         }
 
-        // Bordes y red
-        ctx.stroke(Path(roundedRect: full.insetBy(dx: 2, dy: 2), cornerRadius: 22), with: .color(.white.opacity(0.18)), lineWidth: 3)
-        var net = Path()
-        net.move(to: toScreen(CGPoint(x: L / 2, y: 0)))
-        net.addLine(to: toScreen(CGPoint(x: L / 2, y: W)))
-        ctx.stroke(net, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [10, 14]))
-
-        // Marcadores
-        for i in 0..<2 {
-            let u = i == 0 ? L * 0.3 : L * 0.7
-            var c = ctx
-            let p = toScreen(CGPoint(x: u, y: W / 2))
-            c.translateBy(x: p.x, y: p.y)
-            c.rotate(by: scoreRotation(i))
-            c.draw(
-                Text("\(scores[i])")
-                    .font(.system(size: min(W * 0.28, 140), weight: .heavy, design: .rounded))
-                    .foregroundStyle(players[i].color.opacity(0.35)),
-                at: .zero
-            )
-            c.draw(
-                Text(players[i].name)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45)),
-                at: CGPoint(x: 0, y: min(W * 0.28, 140) * 0.62)
-            )
-        }
-
-        // Paletas
         for i in 0..<2 {
             let u = i == 0 ? paddleInset + paddleThickness / 2 : L - paddleInset - paddleThickness / 2
             let rect = screenRect(u: u, v: paddle[i], du: paddleThickness, dv: paddleLength)
-            let path = Path(roundedRect: rect, cornerRadius: paddleThickness / 2)
-            ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: players[i].color.opacity(0.6 + 0.4 * hitGlow[i]), radius: 10 + 16 * hitGlow[i]))
-                layer.fill(path, with: .color(players[i].color))
-            }
+            ctx.fill(Path(rect), with: .color(hitGlow[i] > 0.4 ? .white : players[i].color))
         }
 
-        // Pelota con estela
+        // Pelota cuadrada; la estela son copias más chicas.
         let r = ballRadius
-        for (k, p) in trail.enumerated() {
-            let alpha = Double(k + 1) / Double(trail.count + 1) * 0.35
+        for (k, p) in trail.enumerated() where k % 2 == 0 {
             let s = toScreen(p)
-            let rr = r * CGFloat(0.4 + 0.6 * Double(k + 1) / Double(trail.count + 1))
-            ctx.fill(Path(ellipseIn: CGRect(x: s.x - rr, y: s.y - rr, width: rr * 2, height: rr * 2)), with: .color(.white.opacity(alpha)))
+            let rr = r * CGFloat(0.2 + 0.5 * Double(k + 1) / Double(trail.count + 1))
+            ctx.fill(Path(CGRect(x: s.x - rr, y: s.y - rr, width: rr * 2, height: rr * 2)), with: .color(Arcade.orange))
         }
         let b = toScreen(ball)
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: .white.opacity(0.8), radius: 12))
-            layer.fill(Path(ellipseIn: CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(.white))
-        }
+        ctx.fill(Path(CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(Arcade.yellow))
+    }
 
+    /// Marcadores y avisos (van nítidos, detrás de nada que se mueva rápido).
+    func drawText(_ ctx: GraphicsContext, size: CGSize) {
+        guard L > 0 else { return }
+        let big = min(W * 0.28, 130)
+        for i in 0..<2 {
+            var c = ctx
+            let p = toScreen(CGPoint(x: i == 0 ? L * 0.3 : L * 0.7, y: W / 2))
+            c.translateBy(x: p.x, y: p.y)
+            c.rotate(by: scoreRotation(i))
+            c.arcadeText("\(scores[i])", size: big, color: players[i].color.opacity(0.45), at: .zero)
+            c.arcadeText(players[i].name, size: 17, color: .white.opacity(0.6), at: CGPoint(x: 0, y: big * 0.68))
+        }
         if serveAt != nil, !isOver {
-            let receiver = players[serveToward]
             var c = ctx
             let p = toScreen(CGPoint(x: L / 2, y: W / 2))
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: scoreRotation(serveToward))
-            c.draw(
-                Text("Saque hacia \(receiver.name)")
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.8)),
-                at: CGPoint(x: 0, y: horizontal ? 0 : 34)
-            )
+            c.arcadeText("Saque hacia \(players[serveToward].name)", size: 17, color: Arcade.yellow, at: CGPoint(x: 0, y: horizontal ? 36 : 34))
         }
     }
 

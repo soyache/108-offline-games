@@ -3,6 +3,7 @@ import SwiftUI
 /// Lista de jugadores del teléfono con sus victorias.
 struct ProfilesView: View {
     @Environment(ProfileStore.self) private var store
+    @Binding var path: [UUID]
     @State private var showEditor = false
 
     private var ranked: [Profile] {
@@ -10,20 +11,20 @@ struct ProfilesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                ArcadeHeader(title: "Jugadores") {
+                    ArcadeIconButton(symbol: "plus", name: "Nuevo jugador", color: Arcade.cyan) { showEditor = true }
+                }
                 if store.profiles.isEmpty {
-                    ContentUnavailableView {
-                        Label("Sin jugadores", systemImage: "person.2.slash")
-                    } description: {
-                        Text("Crea un perfil para cada persona que juega en este teléfono. Cada uno lleva su color y su cuenta de victorias.")
-                    } actions: {
-                        Button("Crear jugador") { showEditor = true }
-                            .buttonStyle(.borderedProminent)
-                    }
+                    ArcadeEmptyState(
+                        title: "Sin jugadores",
+                        message: "Crea un perfil para cada persona que juega en este teléfono. Cada uno lleva su color y su cuenta de victorias.",
+                        button: "Crear jugador"
+                    ) { showEditor = true }
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 12) {
+                        LazyVStack(spacing: 10) {
                             ForEach(Array(ranked.enumerated()), id: \.element.id) { rank, profile in
                                 NavigationLink(value: profile.id) {
                                     ProfileRow(profile: profile, rank: rank + 1)
@@ -35,21 +36,13 @@ struct ProfilesView: View {
                         .frame(maxWidth: 700)
                         .frame(maxWidth: .infinity)
                     }
+                    .scrollIndicators(.hidden)
                 }
             }
             .background(AppBackground())
-            .navigationTitle("Jugadores")
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
                 ProfileDetailView(profileID: id)
-            }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showEditor = true
-                    } label: {
-                        Label("Nuevo jugador", systemImage: "plus")
-                    }
-                }
             }
             .sheet(isPresented: $showEditor) {
                 ProfileEditorView(profile: nil) { _ in }
@@ -71,26 +64,28 @@ struct ProfileRow: View {
                     .frame(width: 24)
             }
             PlayerAvatar(profile: profile, size: 52)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(profile.name)
-                    .font(.system(.title3, design: .rounded).weight(.heavy))
-                    .foregroundStyle(.white)
+                    .font(Arcade.font(20))
+                    .foregroundStyle(profile.color.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 Text("\(profile.totalPlays) partidas · \(profile.totalLosses) derrotas")
-                    .font(.caption.weight(.semibold))
+                    .font(Arcade.font(10))
                     .foregroundStyle(Theme.secondaryText)
             }
             Spacer()
-            VStack(spacing: 0) {
+            VStack(spacing: 4) {
                 Text("\(profile.totalWins)")
                     .font(Theme.titleFont(28))
                     .foregroundStyle(profile.color.color)
                 Text("victorias")
-                    .font(.caption2.weight(.bold))
+                    .font(Arcade.font(10))
                     .foregroundStyle(Theme.secondaryText)
             }
         }
         .padding(14)
-        .cardStyle()
+        .arcadeFrame(rank == 1 ? Arcade.yellow : Arcade.blue)
     }
 }
 
@@ -108,20 +103,40 @@ struct ProfileDetailView: View {
             if let profile = store.profile(profileID) {
                 content(profile)
             } else {
-                ContentUnavailableView("Jugador eliminado", systemImage: "person.slash")
+                ArcadeEmptyState(title: "Jugador eliminado", message: "Este perfil ya no existe.")
             }
         }
         .background(AppBackground())
     }
 
     private func content(_ profile: Profile) -> some View {
+        VStack(spacing: 0) {
+            ArcadeHeader(title: profile.name, onBack: { dismiss() }) {
+                ArcadeIconButton(symbol: "pencil", name: "Editar", color: Arcade.cyan) { showEditor = true }
+            }
+            details(profile)
+        }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showEditor) {
+            ProfileEditorView(profile: profile) { _ in }
+        }
+        .arcadeDialog(
+            "¿Eliminar a \(profile.name)?", isPresented: $confirmDelete,
+            message: "Se borran su perfil y sus estadísticas. El historial de partidas se conserva.", confirm: "Eliminar"
+        ) {
+            store.deleteProfile(profile.id)
+            dismiss()
+        }
+        .arcadeDialog(
+            "¿Reiniciar las estadísticas de \(profile.name)?", isPresented: $confirmReset, confirm: "Reiniciar"
+        ) { store.resetStats(for: profile.id) }
+    }
+
+    private func details(_ profile: Profile) -> some View {
         ScrollView {
             VStack(spacing: 20) {
                 VStack(spacing: 10) {
                     PlayerAvatar(profile: profile, size: 96)
-                    Text(profile.name)
-                        .font(Theme.titleFont(32))
-                        .foregroundStyle(.white)
                     HStack(spacing: 22) {
                         stat("\(profile.totalWins)", "victorias", profile.color.color)
                         stat("\(profile.totalLosses)", "derrotas", .white)
@@ -130,13 +145,11 @@ struct ProfileDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Por juego").font(.headline).foregroundStyle(.white)
+                    Text("Por juego").font(Arcade.font(20)).foregroundStyle(Arcade.yellow)
                     ForEach(GameRegistry.all) { game in
                         let s = profile.stats(for: game.id)
                         HStack {
-                            Image(systemName: game.symbol)
-                                .frame(width: 28)
-                                .foregroundStyle(game.colors.first ?? .white)
+                            GameIcon(definition: game).frame(width: 28, height: 28)
                             Text(game.title).foregroundStyle(.white)
                             Spacer()
                             if game.mode == .solo {
@@ -144,11 +157,12 @@ struct ProfileDetailView: View {
                                     .foregroundStyle(Theme.secondaryText)
                             } else {
                                 Text("\(s.wins) G · \(s.losses) P · \(s.draws) E")
-                                    .monospacedDigit()
                                     .foregroundStyle(Theme.secondaryText)
                             }
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(Arcade.font(13))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     }
                 }
                 .padding(16)
@@ -157,7 +171,7 @@ struct ProfileDetailView: View {
                 let rivals = store.profiles.filter { $0.id != profile.id }
                 if !rivals.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Cara a cara").font(.headline).foregroundStyle(.white)
+                        Text("Cara a cara").font(Arcade.font(20)).foregroundStyle(Arcade.yellow)
                         ForEach(rivals) { rival in
                             let h = store.headToHead(profile.id, rival.id)
                             HStack {
@@ -165,10 +179,9 @@ struct ProfileDetailView: View {
                                 Text("vs \(rival.name)").foregroundStyle(.white)
                                 Spacer()
                                 Text("\(h.aWins) – \(h.bWins)")
-                                    .monospacedDigit()
                                     .foregroundStyle(h.aWins >= h.bWins ? profile.color.color : rival.color.color)
                             }
-                            .font(.subheadline.weight(.bold))
+                            .font(Arcade.font(15))
                         }
                     }
                     .padding(16)
@@ -178,45 +191,21 @@ struct ProfileDetailView: View {
                 VStack(spacing: 10) {
                     Button("Reiniciar estadísticas") { confirmReset = true }
                         .buttonStyle(SecondaryButtonStyle())
-                    Button("Eliminar jugador", role: .destructive) { confirmDelete = true }
-                        .buttonStyle(SecondaryButtonStyle())
+                    Button("Eliminar jugador") { confirmDelete = true }
+                        .buttonStyle(SecondaryButtonStyle(color: Arcade.red))
                 }
             }
             .padding(16)
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
         }
-        .navigationTitle(profile.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showEditor = true
-                } label: {
-                    Label("Editar", systemImage: "pencil")
-                }
-            }
-        }
-        .sheet(isPresented: $showEditor) {
-            ProfileEditorView(profile: profile) { _ in }
-        }
-        .confirmationDialog("¿Eliminar a \(profile.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Eliminar", role: .destructive) {
-                store.deleteProfile(profile.id)
-                dismiss()
-            }
-        } message: {
-            Text("Se borran su perfil y sus estadísticas. El historial de partidas se conserva.")
-        }
-        .confirmationDialog("¿Reiniciar las estadísticas de \(profile.name)?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reiniciar", role: .destructive) { store.resetStats(for: profile.id) }
-        }
+        .scrollIndicators(.hidden)
     }
 
     private func stat(_ value: String, _ label: String, _ color: Color) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 5) {
             Text(value).font(Theme.titleFont(26)).foregroundStyle(color)
-            Text(label).font(.caption.weight(.bold)).foregroundStyle(Theme.secondaryText)
+            Text(label).font(Arcade.font(10)).foregroundStyle(Theme.secondaryText)
         }
     }
 }
