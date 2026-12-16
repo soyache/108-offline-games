@@ -43,7 +43,7 @@ final class RPSGame {
                 using: &rng
             )
             Task {
-                try? await Task.sleep(for: .milliseconds(Int.random(in: 500...1100)))
+                guard await session.wait(.milliseconds(Int.random(in: 500...1100))) else { return }
                 guard phase == .choosing, picks[i] == nil else { return }
                 picks[i] = hand
                 checkBothReady()
@@ -57,12 +57,12 @@ final class RPSGame {
             for step in 0..<3 {
                 withAnimation(.linear(duration: 0.14)) { phase = .countdown(step) }
                 Haptics.selection()
-                try? await Task.sleep(for: .milliseconds(420))
+                guard await session.wait(.milliseconds(420)) else { return }
             }
             let w = match.play(a, b)
             withAnimation(.linear(duration: 0.14)) { phase = .reveal(winner: w) }
             if w == nil { Haptics.selection() } else { Haptics.thud() }
-            try? await Task.sleep(for: .milliseconds(1700))
+            guard await session.wait(.milliseconds(1700)) else { return }
             if let final = match.winner {
                 phase = .over
                 session.finish(winner: final, scores: match.wins)

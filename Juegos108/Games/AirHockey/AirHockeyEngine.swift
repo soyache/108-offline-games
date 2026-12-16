@@ -23,7 +23,7 @@ final class AirHockeyEngine {
     // Estado (en unidades de mesa)
     private var puck = CGPoint.zero
     private var puckVel = CGVector.zero
-    private var mallet = [CGPoint.zero, CGPoint.zero]
+    private(set) var mallet = [CGPoint.zero, CGPoint.zero]
     private var malletVel = [CGVector.zero, CGVector.zero]
     private var lastTime: Date?
     private var resumeAt: Date?
@@ -66,6 +66,10 @@ final class AirHockeyEngine {
             mallet = [CGPoint(x: L * 0.12, y: W / 2), CGPoint(x: L * 0.88, y: W / 2)]
             placePuck(for: serveTo)
             resumeAt = now.addingTimeInterval(1.0)
+        }
+        // Tras una pausa, el saque espera lo que le faltaba.
+        if let lastTime, now.timeIntervalSince(lastTime) > 0.25 {
+            resumeAt = resumeAt?.addingTimeInterval(now.timeIntervalSince(lastTime))
         }
         let dt = CGFloat(min(max(now.timeIntervalSince(lastTime ?? now), 0), 1.0 / 30.0))
         lastTime = now
@@ -195,8 +199,8 @@ final class AirHockeyEngine {
     private func moveMallets(_ dt: CGFloat, frozen: Bool) {
         var target: [CGPoint?] = [nil, nil]
         for t in touches {
-            let f = toField(t.location)
-            target[f.x < L / 2 ? 0 : 1] = f
+            // El dedo es de quien empezó a tocar en su mitad, aunque después cruce el centro.
+            target[toField(t.began).x < L / 2 ? 0 : 1] = toField(t.location)
         }
         for i in 0..<2 {
             let old = mallet[i]

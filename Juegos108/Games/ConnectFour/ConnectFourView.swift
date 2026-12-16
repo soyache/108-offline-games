@@ -11,7 +11,7 @@ final class ConnectFourGame {
     private(set) var isOver = false
     private(set) var lastDrop: Int?
     private(set) var isThinking = false
-    private var moveCount = 0
+    private(set) var moveCount = 0
 
     init(session: GameSession) {
         self.session = session
@@ -39,13 +39,13 @@ final class ConnectFourGame {
             isOver = true
             winningLine = result.line
             Task {
-                try? await Task.sleep(for: .milliseconds(1300))
+                guard await session.wait(.milliseconds(1300)) else { return }
                 session.finish(winner: result.player)
             }
         } else if board.isFull {
             isOver = true
             Task {
-                try? await Task.sleep(for: .milliseconds(900))
+                guard await session.wait(.milliseconds(900)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -63,8 +63,9 @@ final class ConnectFourGame {
             let search = Task.detached(priority: .userInitiated) {
                 ConnectFourAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 500...800)))
+            guard await session.wait(.milliseconds(Int.random(in: 500...800))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             isThinking = false
             guard !isOver, current == me, board == snapshot, let move else { return }
             drop(in: move)

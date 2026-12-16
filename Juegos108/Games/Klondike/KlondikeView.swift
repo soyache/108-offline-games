@@ -47,7 +47,7 @@ final class KlondikeGame {
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
     private func apply(_ change: (inout KlondikeBoard) -> Bool) -> Bool {
@@ -139,7 +139,7 @@ final class KlondikeGame {
         isAutoCompleting = true
         Task {
             while !board.isWon {
-                try? await Task.sleep(for: .milliseconds(110))
+                guard await session.wait(.milliseconds(110)) else { return }
                 guard board.autoCompleteStep() else { break }
                 Haptics.tap()
             }
@@ -157,7 +157,7 @@ final class KlondikeGame {
         let bonus = max(0, 2000 - elapsed(at: .now) * 2)
         let score = board.score + bonus
         Task {
-            try? await Task.sleep(for: .milliseconds(1600))
+            guard await session.wait(.milliseconds(1600)) else { return }
             session.finishSolo(score: score)
         }
     }

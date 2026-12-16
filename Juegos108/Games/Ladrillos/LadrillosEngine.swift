@@ -244,8 +244,8 @@ final class LadrillosEngine: SoloArcadeEngine {
             var b = balls[i]
             // Ajustar la rapidez a cámara lenta / normal suavemente
             let speed = hypot(b.velocity.dx, b.velocity.dy)
-            let wanted = min(max(speed, baseSpeed * 0.6), maxSpeed)
-            let target = time < slowUntil ? min(wanted, baseSpeed * 0.65) : wanted
+            // Al acabar la cámara lenta vuelve, por lo menos, a la rapidez del nivel.
+            let target = time < slowUntil ? baseSpeed * 0.65 : min(max(speed, baseSpeed), maxSpeed)
             if speed > 0, abs(target - speed) > 1 {
                 let k = (speed + (target - speed) * 0.02) / speed
                 b.velocity.dx *= k
@@ -361,7 +361,7 @@ final class LadrillosEngine: SoloArcadeEngine {
         drops = kept
     }
 
-    private func apply(_ power: LadrillosPower) {
+    func apply(_ power: LadrillosPower) {
         Haptics.success()
         banner = (power.name, time + 1.1)
         score += 25

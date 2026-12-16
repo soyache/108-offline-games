@@ -12,10 +12,11 @@ final class LightCyclesGame {
     private(set) var isOver = false
     var onGameOver: ((Int, [Int]) -> Void)?
 
-    private var board: LightCyclesBoard?
+    private(set) var board: LightCyclesBoard?
     private var roundNumber = 0
     private var roundStart: Date?
     private var lastTick: Date?
+    private var lastFrame: Date?
     private var tickInterval: Double = 0.105
     private var roundEndedAt: Date?
     private var lastRoundWinner: Int??
@@ -40,6 +41,14 @@ final class LightCyclesGame {
     func step(now: Date, size newSize: CGSize) {
         size = newSize
         guard W > 0, !isOver else { return }
+        // Tras una pausa los relojes se corren: las motos siguen donde estaban, sin recuperar el tiempo.
+        if let lastFrame, now.timeIntervalSince(lastFrame) > 0.25 {
+            let gap = now.timeIntervalSince(lastFrame)
+            roundStart = roundStart?.addingTimeInterval(gap)
+            lastTick = lastTick?.addingTimeInterval(gap)
+            roundEndedAt = roundEndedAt?.addingTimeInterval(gap)
+        }
+        lastFrame = now
         if board == nil { newRound(now: now) }
 
         if let ended = roundEndedAt {

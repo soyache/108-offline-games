@@ -80,7 +80,7 @@ final class DartsGame {
             let winner = current
             let scores = remaining
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finish(winner: winner, scores: scores)
             }
         } else {
@@ -97,7 +97,7 @@ final class DartsGame {
     private func endTurn() {
         busy = true
         Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await session.wait(.milliseconds(1400)) else { return }
             guard !isOver else { return }
             turnDarts.removeAll()
             let next = (current + 1) % session.players.count
@@ -121,7 +121,7 @@ final class DartsGame {
         let scores = remaining
         message = "Se acabaron las rondas"
         Task {
-            try? await Task.sleep(for: .milliseconds(900))
+            guard await session.wait(.milliseconds(900)) else { return }
             if scores[0] == scores[1] {
                 session.finishDraw(scores: scores)
             } else {
@@ -136,11 +136,11 @@ final class DartsGame {
         let me = current
         let dartIndex = turnDarts.count
         Task {
-            try? await Task.sleep(for: .milliseconds(650))
+            guard await session.wait(.milliseconds(650)) else { return }
             guard !isOver, current == me, turnDarts.count == dartIndex else { return }
             let target = DartsAI.target(remaining: remaining[me], difficulty: difficulty)
             withAnimation(.easeInOut(duration: 0.55)) { botAim = target }
-            try? await Task.sleep(for: .milliseconds(700))
+            guard await session.wait(.milliseconds(700)) else { return }
             guard !isOver, current == me else { return }
             botAim = nil
             busy = false

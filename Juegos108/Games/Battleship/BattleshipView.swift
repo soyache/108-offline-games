@@ -102,14 +102,14 @@ final class BattleshipGame {
             let winner = current
             let scores = grids.map(\.shipsAfloat)
             Task {
-                try? await Task.sleep(for: .milliseconds(1400))
+                guard await session.wait(.milliseconds(1400)) else { return }
                 session.finish(winner: winner, scores: scores)
             }
             return
         }
         isResolving = true
         Task {
-            try? await Task.sleep(for: .milliseconds(currentIsBot ? 900 : 1100))
+            guard await session.wait(.milliseconds(currentIsBot ? 900 : 1100)) else { return }
             isResolving = false
             guard phase == .battle else { return }
             current = 1 - current
@@ -126,7 +126,7 @@ final class BattleshipGame {
         let me = current
         let target = grids[1 - me]
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...900)))
+            guard await session.wait(.milliseconds(Int.random(in: 600...900))) else { return }
             guard phase == .battle, current == me, !isResolving,
                   let cell = BattleshipAI.target(on: target, difficulty: difficulty) else { return }
             fire(at: cell)
@@ -169,7 +169,8 @@ struct BattleshipView: View {
                 BattleshipCurtain(player: session.players[p], placing: game.phase != .battle) {
                     withAnimation(.linear(duration: 0.14)) { game.liftCurtain() }
                 }
-                .transition(.opacity)
+                // Entra de golpe: si apareciera poco a poco se vería la flota del otro.
+                .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 .zIndex(5)
             }
         }
@@ -211,7 +212,7 @@ struct BattleshipPlacementView: View {
             BattleshipSeaView(
                 grid: game.grids[player],
                 color: game.session.players[player].color,
-                revealShips: true
+                revealShips: game.curtainFor == nil
             )
             .animation(.linear(duration: 0.14), value: game.grids[player])
             HStack(spacing: 10) {

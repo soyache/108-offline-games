@@ -30,7 +30,10 @@ struct LightCyclesView: View {
         .padding(8)
         .onAppear {
             game.onGameOver = { [session] winner, points in
-                session.finish(winner: winner, scores: points)
+                Task {
+                    guard await session.wait(.zero) else { return }
+                    session.finish(winner: winner, scores: points)
+                }
             }
         }
         .accessibilityElement()

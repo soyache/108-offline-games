@@ -45,7 +45,7 @@ final class MinesweeperGame {
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
     func tap(_ i: Int) {
@@ -83,7 +83,7 @@ final class MinesweeperGame {
         let perSecond = level == .easy ? 5 : (level == .medium ? 4 : 3)
         let score = max(level.minesweeperBase / 5, level.minesweeperBase - seconds * perSecond)
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -97,7 +97,7 @@ final class MinesweeperGame {
         Haptics.error()
         let score = board.cells.filter { $0.isRevealed && !$0.isMine }.count
         Task {
-            try? await Task.sleep(for: .milliseconds(1800))
+            guard await session.wait(.milliseconds(1800)) else { return }
             session.finishSolo(score: score)
         }
     }

@@ -61,7 +61,7 @@ final class ReversiGame {
         legal = []
         let a = board.count(of: 0), b = board.count(of: 1)
         Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await session.wait(.milliseconds(1400)) else { return }
             if a == b {
                 session.finishDraw(scores: [a, b])
             } else {
@@ -78,8 +78,9 @@ final class ReversiGame {
             let search = Task.detached(priority: .userInitiated) {
                 ReversiAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...900)))
+            guard await session.wait(.milliseconds(Int.random(in: 600...900))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             guard !isOver, current == me, board == snapshot, let move else { return }
             play(move)
         }

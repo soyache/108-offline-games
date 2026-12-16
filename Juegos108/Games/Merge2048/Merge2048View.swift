@@ -36,7 +36,7 @@ final class Merge2048Game {
             showWinBanner = true
             Haptics.success()
             Task {
-                try? await Task.sleep(for: .seconds(2))
+                guard await session.wait(.seconds(2)) else { return }
                 showWinBanner = false
             }
         }
@@ -44,7 +44,7 @@ final class Merge2048Game {
             isOver = true
             Haptics.error()
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finishSolo(score: board.score)
             }
         }

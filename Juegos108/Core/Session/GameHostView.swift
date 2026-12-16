@@ -4,6 +4,7 @@ import SwiftUI
 struct GameHostView: View {
     let session: GameSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var confirmExit = false
 
     var body: some View {
@@ -17,7 +18,7 @@ struct GameHostView: View {
             if let outcome = session.outcome {
                 ResultOverlay(session: session, outcome: outcome, onRematch: {
                     withAnimation(.linear(duration: 0.14)) { session.rematch() }
-                }, onExit: { dismiss() })
+                }, onExit: exit)
                 .transition(.opacity)
                 .zIndex(10)
             }
@@ -26,21 +27,28 @@ struct GameHostView: View {
             if session.isPlaying {
                 GeometryReader { proxy in
                     closeButton
-                        .position(closeButtonPosition(in: proxy.size))
+                        .position(Self.closeButtonPosition(
+                            session.definition.closeButton, in: proxy.size, fold: proxy.foldFrame
+                        ))
                 }
             }
         }
-        .onChange(of: confirmExit) { _, showing in
-            session.isPaused = showing
+        .onChange(of: confirmExit || scenePhase == .background) { _, paused in
+            session.setPaused(paused)
         }
         .animation(.linear(duration: 0.14), value: session.outcome)
         .arcadeDialog(
             "¿Salir de la partida?", isPresented: $confirmExit, message: "La ronda actual no se guardará.",
             confirm: "Salir", cancel: "Seguir"
-        ) { dismiss() }
+        ) { exit() }
         .scanlines()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+    }
+
+    private func exit() {
+        session.abandon()
+        dismiss()
     }
 
     private var closeButton: some View {
@@ -59,16 +67,27 @@ struct GameHostView: View {
         .accessibilityLabel("Salir de la partida")
     }
 
-    private func closeButtonPosition(in size: CGSize) -> CGPoint {
-        switch session.definition.closeButton {
+    /// Centro del botón de salir. Con el teléfono medio doblado se aparta del pliegue.
+    static func closeButtonPosition(_ placement: CloseButtonPlacement, in size: CGSize, fold: CGRect?) -> CGPoint {
+        var center: CGPoint
+        switch placement {
         case .topLeading:
-            return CGPoint(x: 12 + 18, y: 6 + 18)
+            center = CGPoint(x: 12 + 18, y: 6 + 18)
         case .midline:
             // La red/línea central: horizontal si la cancha es alta, vertical si es ancha.
-            return size.height >= size.width
+            center = size.height >= size.width
                 ? CGPoint(x: 6 + 18, y: size.height / 2)
                 : CGPoint(x: size.width / 2, y: 6 + 18)
         }
+        let half: CGFloat = 22
+        if let fold {
+            if fold.isVerticalFold, abs(center.x - fold.midX) < half + fold.width / 2 {
+                center.x = fold.maxX + half + 4
+            } else if !fold.isVerticalFold, abs(center.y - fold.midY) < half + fold.height / 2 {
+                center.y = fold.maxY + half + 4
+            }
+        }
+        return center
     }
 }
 

@@ -23,7 +23,7 @@ enum DebugLaunch {
               let definition = GameRegistry.definition(id: id) else { return nil }
         let first: Participant = store.profiles.first.map { .profile($0.id) } ?? .guest(1)
         let slots: [Participant] = definition.mode == .solo ? [first] : [first, definition.supportsBots ? .bot(.medium) : .guest(2)]
-        return GameSession(definition: definition, players: slots.map { store.resolve($0) }, store: isDemo ? nil : store)
+        return GameSession(definition: definition, players: store.resolve(slots), store: isDemo ? nil : store)
     }
 }
 #endif

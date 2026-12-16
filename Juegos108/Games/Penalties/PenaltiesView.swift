@@ -69,7 +69,7 @@ final class PenaltiesGame {
 
     private func schedule(_ action: @escaping @MainActor () -> Void) {
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1200)))
+            guard await session.wait(.milliseconds(Int.random(in: 600...1200))) else { return }
             guard phase == .choosing else { return }
             action()
             resolveIfReady()
@@ -85,13 +85,13 @@ final class PenaltiesGame {
         phase = .kicking
         Haptics.hit()
         Task {
-            try? await Task.sleep(for: .milliseconds(250))
+            guard await session.wait(.milliseconds(250)) else { return }
             withAnimation(.easeOut(duration: 0.55)) { kickProgress = 1 }
-            try? await Task.sleep(for: .milliseconds(650))
+            guard await session.wait(.milliseconds(650)) else { return }
             shootout.record(goal: result.isGoal)
             withAnimation(.linear(duration: 0.14)) { phase = .result(result) }
             if result.isGoal { Haptics.thud() } else { Haptics.selection() }
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             if let w = shootout.winner {
                 phase = .over
                 session.finish(winner: w, scores: shootout.goals)

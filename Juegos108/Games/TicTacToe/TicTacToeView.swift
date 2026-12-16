@@ -39,13 +39,13 @@ final class TicTacToeGame {
             isOver = true
             winningLine = result.line
             Task {
-                try? await Task.sleep(for: .milliseconds(1100))
+                guard await session.wait(.milliseconds(1100)) else { return }
                 session.finish(winner: result.player)
             }
         } else if board.isFull {
             isOver = true
             Task {
-                try? await Task.sleep(for: .milliseconds(900))
+                guard await session.wait(.milliseconds(900)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -59,7 +59,7 @@ final class TicTacToeGame {
         let me = current
         let snapshot = board
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 450...750)))
+            guard await session.wait(.milliseconds(Int.random(in: 450...750))) else { return }
             guard !isOver, current == me, board == snapshot,
                   let move = TicTacToeAI.move(on: board, me: me, difficulty: difficulty) else { return }
             place(move)
