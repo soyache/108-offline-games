@@ -76,3 +76,34 @@ struct PulidoNucleoTests {
         #expect(files.contains { $0.contains("corrupt") })
     }
 }
+
+@MainActor
+struct PulidoDuelosTests {
+    private var players: [Player] { ProfileStore(fileURL: nil).resolve([.guest(1), .guest(2)]) }
+
+    @Test func fastBallNeverCrossesThePaddle() {
+        let size = CGSize(width: 440, height: 950)
+        // La misma velocidad máxima, empezando desde muchas distancias distintas, a 30 cuadros por segundo.
+        for k in 0..<60 {
+            let engine = PongEngine(players: players, firstServeToward: 0)
+            var now = Date(timeIntervalSince1970: 1000)
+            engine.step(now: now, size: size)
+            engine.loadBall(distance: 200 + CGFloat(k), speed: 950 * 1.6)
+            for _ in 0..<12 {
+                now += 1.0 / 30.0
+                engine.step(now: now, size: size)
+            }
+            #expect(engine.scores == [0, 0])
+        }
+    }
+
+    @Test func againstTheBotThePersonAlwaysPlaysCheckersFromBelow() {
+        let store = ProfileStore(fileURL: nil)
+        for starter in 0...1 {
+            let session = GameSession(definition: CheckersModule.definition, players: store.resolve([.guest(1), .bot(.easy)]), store: nil)
+            if starter == 1 { session.rematch() }
+            let game = CheckersGame(session: session)
+            #expect(game.board.squares[56...].contains { $0?.owner == 0 })
+        }
+    }
+}
