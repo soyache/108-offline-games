@@ -139,8 +139,8 @@ final class LaberintoEngine: SoloArcadeEngine {
     private var combo = 0
     private var modeIndex = 0
     private var modeTimer = 0.0
-    private var dyingSince: Double?
-    private var levelClearAt: Double?
+    private(set) var dyingSince: Double?
+    private(set) var levelClearAt: Double?
     private var mouthPhase = 0.0
     private var popups: [(text: String, position: CGPoint, born: Double)] = []
     private var banner: (text: String, until: Double)?
@@ -332,6 +332,8 @@ final class LaberintoEngine: SoloArcadeEngine {
             mouthPhase += dt * 14
         }
         eat()
+        // Con el último punto ya ganaste el nivel: nadie te atrapa en ese mismo instante.
+        if levelClearAt != nil { return }
 
         // Fantasmas
         for i in ghosts.indices { updateGhost(i, dt: dt) }
@@ -532,6 +534,15 @@ final class LaberintoEngine: SoloArcadeEngine {
         freezeUntil = 0
     }
 
+    /// Solo para pruebas: queda un único punto, bajo el jugador, con un fantasma encima.
+    func loadLastDot() {
+        dots = [player.tile]
+        powers = []
+        readyUntil = 0
+        ghosts[0].state = .active
+        ghosts[0].actor = player
+    }
+
     /// Solo para pruebas: deja a los fantasmas encerrados para que no estorben.
     func parkGhosts() {
         for i in ghosts.indices {
@@ -587,10 +598,10 @@ final class LaberintoEngine: SoloArcadeEngine {
 
         // Paredes
         let flashing = levelClearAt != nil && Int(time * 6).isMultiple(of: 2)
-        let neon = flashing ? Color.white : Self.levelColor(level)
+        let neon = flashing ? Color.white : Self.levelColor(level, avoiding: playerColor)
         ctx.fill(wallFill, with: .color(.black))
         ctx.drawLayer { layer in
-            layer.stroke(wallEdges, with: .color(neon), style: StrokeStyle(lineWidth: 3, lineCap: .square))
+            layer.stroke(wallEdges, with: .color(neon), style: StrokeStyle(lineWidth: 4, lineCap: .square))
         }
         // Puerta
         let doorRect = CGRect(x: CGFloat(Self.door.col) * s, y: CGFloat(Self.door.row) * s + s * 0.42, width: s, height: s * 0.16)
@@ -625,7 +636,7 @@ final class LaberintoEngine: SoloArcadeEngine {
         for p in popups {
             let age = time - p.born
             ctx.draw(
-                Text(p.text).font(Arcade.font(15)).foregroundStyle(Arcade.cyan),
+                Text(p.text).font(Arcade.font(17)).foregroundStyle(Arcade.cyan),
                 at: CGPoint(x: p.position.x, y: p.position.y - CGFloat(age) * 16)
             )
         }
@@ -639,9 +650,18 @@ final class LaberintoEngine: SoloArcadeEngine {
         }
     }
 
-    static func levelColor(_ level: Int) -> Color {
-        let colors: [UInt32] = [0x4D8BFF, 0xB65CFF, 0x3DDC84, 0xFF5CC8, 0x38D6FF, 0xFF8A3D]
-        return Color(hex: colors[(level - 1) % colors.count])
+    /// Color de las paredes: cambia en cada nivel y nunca se confunde con el del jugador.
+    static func levelColor(_ level: Int, avoiding player: Color) -> Color {
+        func hue(_ c: Color) -> CGFloat {
+            var h: CGFloat = 0
+            UIColor(c).getHue(&h, saturation: nil, brightness: nil, alpha: nil)
+            return h
+        }
+        let colors = [Arcade.blue, Arcade.magenta, Arcade.green, Arcade.orange, Arcade.cyan, Arcade.red].filter {
+            let d = abs(hue($0) - hue(player))
+            return min(d, 1 - d) > 0.08
+        }
+        return colors[(level - 1) % colors.count]
     }
 
     private func drawPlayer(_ ctx: GraphicsContext) {
