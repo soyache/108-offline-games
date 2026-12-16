@@ -16,6 +16,7 @@ enum GameRegistry {
         ConnectFourModule.definition,
         DartsModule.definition,
         DotsAndBoxesModule.definition,
+        EscuadronModule.definition,
         LightCyclesModule.definition,
         PenaltiesModule.definition,
         PongModule.definition,
@@ -28,6 +29,7 @@ enum GameRegistry {
     // MARK: Un jugador (orden alfabético)
     static let solo: [GameDefinition] = [
         BloquesModule.definition,
+        CarritosModule.definition,
         DefensaModule.definition,
         KlondikeModule.definition,
         LaberintoModule.definition,
@@ -37,6 +39,7 @@ enum GameRegistry {
         MinesweeperModule.definition,
         SerpienteModule.definition,
         SudokuModule.definition,
+        ViborasModule.definition,
     ]
 
     static func definition(id: String) -> GameDefinition? {

@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// Dónde va cada cosa en pantalla.
+///
+/// - Normal: la arena ocupa todo; turbo abajo a la izquierda y minimapa abajo a la derecha.
+/// - iPhone Duo como laptop (pliegue horizontal): arena arriba, mando abajo (como consola).
+/// - iPhone Duo como libro: arena completa, el turbo y el minimapa quedan a cada lado del pliegue.
+struct ViborasLayout: Equatable {
+    var world: CGRect = .zero
+    var controls: CGRect?
+    var boostCenter: CGPoint = .zero
+    var boostRadius: CGFloat = 38
+    var minimapCenter: CGPoint = .zero
+    var minimapRadius: CGFloat = 60
+
+    init(size: CGSize, fold: CGRect?) {
+        let full = CGRect(origin: .zero, size: size)
+        world = full
+        let shortSide = min(size.width, size.height)
+        boostRadius = min(max(shortSide * 0.09, 32), 46)
+        minimapRadius = min(max(shortSide * 0.12, 42), 74)
+
+        if let fold, fold.intersects(full), !fold.isVerticalFold {
+            world = CGRect(x: 0, y: 0, width: size.width, height: max(0, fold.minY))
+            let pad = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY))
+            controls = pad
+            boostRadius = min(max(pad.height * 0.24, 36), 60)
+            boostCenter = CGPoint(x: pad.maxX - 28 - boostRadius, y: pad.midY)
+        } else {
+            boostCenter = CGPoint(x: world.minX + 22 + boostRadius, y: world.maxY - 22 - boostRadius)
+        }
+        minimapCenter = CGPoint(x: world.maxX - 14 - minimapRadius, y: world.maxY - 14 - minimapRadius)
+    }
+}
+
+/// Dedos sobre la pantalla: uno gira (palanca flotante) y el turbo con el botón o un segundo dedo.
+@MainActor
+final class ViborasInput {
+    var steerID: ObjectIdentifier?
+    var origin: CGPoint?
+    var current: CGPoint?
+    var boost = false
+    var angle: Double?
+
+    func update(_ touches: [TouchPoint], layout: ViborasLayout) {
+        var boosting = false
+        var steerTouch: TouchPoint?
+        for t in touches {
+            let onButton = hypot(t.began.x - layout.boostCenter.x, t.began.y - layout.boostCenter.y) < layout.boostRadius * 1.35
+            if onButton { boosting = true; continue }
+            if t.id == steerID { steerTouch = t }
+        }
+        if steerTouch == nil {
+            steerTouch = touches.first { t in
+                hypot(t.began.x - layout.boostCenter.x, t.began.y - layout.boostCenter.y) >= layout.boostRadius * 1.35
+            }
+        }
+        // Un segundo dedo en cualquier lado también acelera.
+        let others = touches.filter { $0.id != steerTouch?.id }.count
+        if others > 0 { boosting = true }
+
+        boost = boosting
+        if let s = steerTouch {
+            steerID = s.id
+            origin = s.began
+            current = s.location
+            let dx = s.location.x - s.began.x, dy = s.location.y - s.began.y
+            if hypot(dx, dy) > 9 { angle = atan2(Double(dy), Double(dx)) }
+        } else {
+            steerID = nil
+            origin = nil
+            current = nil
+        }
+    }
+
+    func reset() {
+        steerID = nil
+        origin = nil
+        current = nil
+        boost = false
+    }
+}
+
+struct ViborasView: View {
+    let session: GameSession
+    @State private var engine: ViborasEngine
+    @State private var input = ViborasInput()
+    @State private var clock = SoloArcadeClock()
+    @State private var paused = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(session: GameSession) {
+        self.session = session
+        let p = session.players.first
+        _engine = State(initialValue: ViborasEngine(playerName: p?.name ?? "Tú", playerColor: p?.color ?? Color(hex: 0x3DDC84)))
+    }
+
+    private var running: Bool { session.isRunning && !paused }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let layout = ViborasLayout(size: proxy.size, fold: proxy.foldFrame)
+            TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+                Canvas { ctx, size in
+                    let dt = clock.delta(now: timeline.date, paused: !running)
+                    if dt > 0 {
+                        engine.steer = input.angle
+                        engine.boostHeld = input.boost
+                        engine.update(dt: dt)
+                        if engine.phase == .connecting && engine.time > 2.6 { engine.join() }
+                        reportIfOver()
+                    }
+                    ViborasRenderer(engine: engine, layout: layout, input: input, now: timeline.date.timeIntervalSinceReferenceDate)
+                        .draw(ctx, size: size)
+                }
+            }
+            .overlay {
+                MultiTouchSurface { touches in
+                    input.update(touches, layout: layout)
+                }
+            }
+            .overlay {
+                if paused && session.isPlaying { pauseOverlay }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { paused = true; input.reset() }
+        }
+        .onChange(of: session.isPaused) { _, isPaused in
+            if isPaused { input.reset() }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Arena de víboras")
+        .accessibilityValue("Longitud \(engine.player?.score ?? 0), puesto \(engine.playerRank)")
+    }
+
+    private var pauseOverlay: some View {
+        Button {
+            Haptics.tap()
+            paused = false
+        } label: {
+            VStack(spacing: 10) {
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: 64, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+                Text("Pausa")
+                    .font(Theme.titleFont(28))
+                    .foregroundStyle(.white)
+                Text("Toca para volver a la sala")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black.opacity(0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func reportIfOver() {
+        guard engine.phase == .dead, engine.time - engine.deathTime > 2.4, session.isPlaying, clock.markReported() else { return }
+        let score = engine.finalScore
+        Task { @MainActor in session.finishSolo(score: score) }
+    }
+}

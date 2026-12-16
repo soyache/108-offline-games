@@ -1,0 +1,44 @@
+import SwiftUI
+
+enum CarritosModule: GameModule {
+    static let definition = GameDefinition(
+        id: "carritos",
+        title: "Carritos",
+        tagline: "Esquiva el tráfico a toda velocidad",
+        symbol: "car.rear.fill",
+        colors: [Color(hex: 0xFF5C8A), Color(hex: 0x3B1250)],
+        mode: .solo,
+        category: .arcade,
+        supportsBots: false,
+        rules: "Tu carrito va solo y cada vez más rápido. Cámbiate de carril con los botones o tocando la izquierda o la derecha de la carretera para esquivar los coches y camiones. Las monedas valen \(CarritosEngine.coinPoints) puntos y pasar rozando a un coche da \(CarritosEngine.nearMissPoints) extra. Un choque y se acaba.",
+        makeView: { session in AnyView(CarritosView(session: session)) }
+    )
+}
+
+struct CarritosView: View {
+    let session: GameSession
+    @State private var engine: CarritosEngine
+
+    init(session: GameSession) {
+        self.session = session
+        _engine = State(initialValue: CarritosEngine(playerColor: session.players.first?.color ?? Color(hex: 0xFF4D5E)))
+    }
+
+    var body: some View {
+        let tint = session.players.first?.color ?? Color(hex: 0xFF4D5E)
+        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x3B1250), Color(hex: 0x120624)]) { size in
+            let key = size.soloArcadeKeySize(fraction: 0.62, min: 64, max: 120)
+            HStack(spacing: 0) {
+                SoloArcadeKey(symbol: "chevron.left", caption: "Izquierda", diameter: key, tint: tint, accessibilityName: "Carril izquierdo") {
+                    engine.press(.left)
+                }
+                .frame(maxWidth: .infinity)
+                SoloArcadeKey(symbol: "chevron.right", caption: "Derecha", diameter: key, tint: tint, accessibilityName: "Carril derecho") {
+                    engine.press(.right)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
