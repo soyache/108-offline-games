@@ -169,27 +169,82 @@ struct TanksView: View {
     }
 
     var body: some View {
-        // 0.56: en vertical (Duo cerrado) los controles necesitan más de la mitad; con menos se
-        // desbordaban y el marcador quedaba debajo del botón de salir.
-        FoldAwareSplit(secondaryFraction: 0.56) {
-            TanksBattlefield(game: game)
-                .arcadeFrame(Arcade.blue, lineWidth: 4)
-                .padding(10)
-        } secondary: {
-            VStack(spacing: 10) {
-                DuelHUD(
-                    session: session,
-                    activeIndex: game.phase == .over ? nil : game.current,
-                    detail: { "\(game.world.hp[$0])" },
-                    caption: { _ in "Vida" },
-                    message: game.message
-                )
-                TanksControls(game: game)
+        GeometryReader { proxy in
+            // Duo cerrado y acostado: el campo a todo lo ancho, marcador arriba y controles abajo.
+            if proxy.foldFrame == nil, proxy.size.width > proxy.size.height * 1.15, proxy.size.height < 560 {
+                VStack(spacing: 8) {
+                    TanksStrip(game: game)
+                        .frame(height: 44)
+                        .padding(.leading, 62)
+                        .padding(.trailing, 10)
+                    battlefield
+                        .padding(.horizontal, 10)
+                    TanksControls(game: game, compact: true)
+                }
+                .padding(.bottom, 6)
+            } else {
+                // 0.56: en vertical los controles necesitan más de la mitad; con menos se desbordaban.
+                FoldAwareSplit(secondaryFraction: 0.56) {
+                    battlefield
+                        .padding(10)
+                } secondary: {
+                    VStack(spacing: 10) {
+                        DuelHUD(
+                            session: session,
+                            activeIndex: game.phase == .over ? nil : game.current,
+                            detail: { "\(game.world.hp[$0])" },
+                            caption: { _ in "Vida" },
+                            message: game.message
+                        )
+                        TanksControls(game: game)
+                    }
+                    .padding(.top, 44)
+                    .padding(.bottom, 8)
+                }
             }
-            .padding(.top, 44)
-            .padding(.bottom, 8)
         }
         .onAppear { game.start() }
+    }
+
+    private var battlefield: some View {
+        TanksBattlefield(game: game)
+            .arcadeFrame(Arcade.blue, lineWidth: 4)
+    }
+}
+
+/// Marcador en un renglón: vida de cada quien a los lados y el aviso al centro.
+private struct TanksStrip: View {
+    let game: TanksGame
+
+    var body: some View {
+        HStack(spacing: 10) {
+            side(0)
+            Text(game.message)
+                .font(Arcade.font(17))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
+            side(1)
+        }
+    }
+
+    private func side(_ i: Int) -> some View {
+        let p = game.session.players[i]
+        let active = game.phase != .over && game.current == i
+        return HStack(spacing: 8) {
+            PlayerAvatar(player: p, size: 28)
+            Text("\(game.world.hp[i])")
+                .font(Arcade.font(20))
+                .foregroundStyle(p.color)
+                .frame(minWidth: 36)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 44)
+        .arcadeFrame(active ? p.color : Arcade.darkGray, lineWidth: active ? 4 : 2)
+        .accessibilityElement()
+        .accessibilityLabel("\(p.name), vida \(game.world.hp[i])")
     }
 }
 
@@ -197,34 +252,41 @@ struct TanksView: View {
 
 private struct TanksControls: View {
     @Bindable var game: TanksGame
+    /// Todo en dos renglones, con el botón al lado.
+    var compact = false
 
     var body: some View {
         let i = game.current
         let color = game.session.players[i].color
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                windBadge
-                Spacer(minLength: 0)
-            }
-            row(title: "Ángulo", value: "\(Int(game.angle[i].rounded()))°", minus: { game.nudge(angle: -1) }, plus: { game.nudge(angle: 1) }) {
-                ArcadeSlider(value: $game.angle[i], range: 0...180, color: color)
-            }
-            row(title: "Potencia", value: "\(Int(game.power[i].rounded()))", minus: { game.nudge(power: -1) }, plus: { game.nudge(power: 1) }) {
-                ArcadeSlider(value: $game.power[i], range: 5...100, color: color)
-            }
-            Button {
-                game.fire()
-            } label: {
-                ArcadeLabel("¡Fuego!", systemImage: "flame.fill")
-            }
+        let angle = row(title: "Ángulo", value: "\(Int(game.angle[i].rounded()))°", minus: { game.nudge(angle: -1) }, plus: { game.nudge(angle: 1) }) {
+            ArcadeSlider(value: $game.angle[i], range: 0...180, color: color)
+        }
+        let power = row(title: "Potencia", value: "\(Int(game.power[i].rounded()))", minus: { game.nudge(power: -1) }, plus: { game.nudge(power: 1) }) {
+            ArcadeSlider(value: $game.power[i], range: 5...100, color: color)
+        }
+        let fire = Button { game.fire() } label: { ArcadeLabel("¡Fuego!", systemImage: "flame.fill") }
             .buttonStyle(PrimaryButtonStyle(color: color))
+        Group {
+            if compact {
+                HStack(spacing: 14) {
+                    VStack(spacing: 6) { angle; power }
+                    VStack(spacing: 6) { windBadge; fire }.frame(width: 170)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    HStack { windBadge; Spacer(minLength: 0) }
+                    angle
+                    power
+                    fire
+                }
+            }
         }
         .tint(color)
         .padding(.horizontal, 16)
         .disabled(!game.isHumanTurn)
         .opacity(game.isHumanTurn ? 1 : 0.45)
         .animation(.easeInOut(duration: 0.2), value: game.isHumanTurn)
-        .frame(maxWidth: 520)
+        .frame(maxWidth: compact ? .infinity : 520)
     }
 
     private var windBadge: some View {
@@ -250,7 +312,7 @@ private struct TanksControls: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(Arcade.font(10))
+                    .font(Arcade.font(13))
                     .foregroundStyle(Theme.secondaryText)
                 Text(value)
                     .font(Arcade.font(17))
@@ -268,7 +330,7 @@ private struct TanksControls: View {
             ArcadeSymbol(systemName: symbol)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .arcadeFrame(.white)
                 .contentShape(Rectangle())
         }
@@ -309,7 +371,7 @@ private struct TanksBattlefield: View {
         for k in 0..<28 {
             let x = CGFloat((k * 137) % 997) / 997 * size.width
             let y = CGFloat((k * 61) % 383) / 383 * size.height * 0.4
-            let r: CGFloat = 1.5
+            let r: CGFloat = 2
             ctx.fill(Path( CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white))
         }
         let moon = CGPoint(x: size.width * 0.82, y: size.height * 0.16)
@@ -341,7 +403,9 @@ private struct TanksBattlefield: View {
         var edge = Path()
         for i in 0...TanksWorld.columns {
             let p = map.toScreen(CGPoint(x: CGFloat(i) * TanksWorld.columnWidth, y: world.heights[i]))
-            if i == 0 { edge.move(to: p) } else { edge.addLine(to: p) }
+            if i == 0 { edge.move(to: CGPoint(x: 0, y: p.y)) }
+            edge.addLine(to: p)
+            if i == TanksWorld.columns { edge.addLine(to: CGPoint(x: size.width, y: p.y)) }
         }
         ctx.stroke(edge, with: .color(Arcade.green), lineWidth: max(6, 5 * map.scale))
 
@@ -390,7 +454,8 @@ private struct TanksBattlefield: View {
         let alive = world.hp[i] > 0
         let center = map.toScreen(world.tankPosition(i))
         let s = map.scale
-        let r = TanksWorld.tankRadius * s
+        // En pantallas chicas el dibujo no baja de un tamaño que se distinga.
+        let r = max(15, TanksWorld.tankRadius * s)
         let color = alive ? player.color : .gray
 
         // Cañón
