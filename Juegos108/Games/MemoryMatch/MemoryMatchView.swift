@@ -15,25 +15,25 @@ extension PuzzleLevel {
 
 /// Dibujos de las cartas: SF Symbol + color.
 enum MemoryMatchFaces {
-    static let all: [(symbol: String, color: Color)] = [
-        ("star.fill", Arcade.yellow),
-        ("heart.fill", Arcade.red),
-        ("bolt.fill", Arcade.yellow),
-        ("leaf.fill", Arcade.green),
-        ("moon.fill", Arcade.magenta),
-        ("flame.fill", Arcade.orange),
-        ("drop.fill", Arcade.cyan),
-        ("crown.fill", Arcade.orange),
-        ("gamecontroller.fill", Arcade.blue),
-        ("pawprint.fill", Arcade.orange),
-        ("music.note", Arcade.magenta),
-        ("airplane", Arcade.cyan),
-        ("snowflake", Arcade.cyan),
-        ("sun.max.fill", Arcade.yellow),
-        ("fish.fill", Arcade.cyan),
-        ("tortoise.fill", Arcade.green),
-        ("cloud.rain.fill", Arcade.gray),
-        ("balloon.fill", Arcade.red),
+    static let all: [(symbol: String, color: Color, name: String)] = [
+        ("star.fill", Arcade.yellow, "estrella"),
+        ("heart.fill", Arcade.red, "corazón"),
+        ("bolt.fill", Arcade.yellow, "rayo"),
+        ("leaf.fill", Arcade.green, "hoja"),
+        ("moon.fill", Arcade.magenta, "luna"),
+        ("flame.fill", Arcade.orange, "fuego"),
+        ("drop.fill", Arcade.cyan, "gota"),
+        ("crown.fill", Arcade.orange, "corona"),
+        ("gamecontroller.fill", Arcade.blue, "control"),
+        ("pawprint.fill", Arcade.orange, "huella"),
+        ("music.note", Arcade.magenta, "nota musical"),
+        ("airplane", Arcade.cyan, "avión"),
+        ("snowflake", Arcade.cyan, "copo de nieve"),
+        ("sun.max.fill", Arcade.yellow, "sol"),
+        ("fish.fill", Arcade.cyan, "pez"),
+        ("tortoise.fill", Arcade.green, "tortuga"),
+        ("cloud.rain.fill", Arcade.gray, "nube"),
+        ("balloon.fill", Arcade.red, "globo"),
     ]
 }
 
@@ -104,7 +104,7 @@ final class MemoryMatchGame {
         let score = max(pairs * 10, base + board.bestStreak * 25 - extraMoves * 12 - elapsed(at: .now))
         Task {
             guard await session.wait(.milliseconds(1400)) else { return }
-            session.finishSolo(score: score)
+            session.finishSolo(score: score, level: level?.rawValue)
         }
     }
 }
@@ -136,7 +136,8 @@ struct MemoryMatchView: View {
                             ("Intentos", "\(game.board.moves)"),
                             ("Tiempo", puzzleClock(game.elapsed(at: context.date))),
                         ],
-                        message: game.isOver ? "¡Todas las parejas!" : "Encuentra las parejas con menos intentos"
+                        message: game.isOver ? "¡Todas las parejas!" : "Encuentra las parejas con menos intentos",
+                        level: game.level
                     ) {
                         EmptyView()
                     }
@@ -173,7 +174,10 @@ struct MemoryMatchGrid: View {
                         .onTapGesture { game.tap(i, columns: cols) }
                 }
                 if game.isOver {
-                    PuzzleBanner(text: "¡Memoria perfecta!", symbol: "star.fill", tint: Arcade.magenta)
+                    PuzzleBanner(
+                        text: game.board.moves == game.board.pairs ? "¡Memoria perfecta!" : "¡Completo!",
+                        symbol: "star.fill", tint: Arcade.magenta
+                    )
                         .frame(width: totalW, height: totalH)
                 }
             }
@@ -227,7 +231,7 @@ struct MemoryMatchCardView: View {
         .animation(.linear(duration: 0.14), value: celebrate)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.isFaceUp || card.isMatched ? "Carta \(face.symbol)" : "Carta tapada")
+        .accessibilityLabel(card.isFaceUp || card.isMatched ? "Carta \(face.name)" : "Carta tapada")
         .accessibilityAddTraits(.isButton)
     }
 }
