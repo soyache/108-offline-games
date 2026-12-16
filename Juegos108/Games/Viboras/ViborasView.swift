@@ -118,8 +118,18 @@ struct ViborasView: View {
                         reportIfOver()
                     }
                     ViborasRenderer(engine: engine, layout: layout, input: input, now: timeline.date.timeIntervalSinceReferenceDate)
-                        .draw(ctx, size: size)
+                        .drawWorld(ctx)
                 }
+            }
+            // El marcador va en otra capa, sin pixelar, para que la letra se lea nítida.
+            .overlay {
+                TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+                    Canvas { ctx, _ in
+                        ViborasRenderer(engine: engine, layout: layout, input: input, now: timeline.date.timeIntervalSinceReferenceDate)
+                            .drawHUD(ctx)
+                    }
+                }
+                .allowsHitTesting(false)
             }
             .overlay {
                 MultiTouchSurface { touches in
@@ -146,19 +156,16 @@ struct ViborasView: View {
             Haptics.tap()
             paused = false
         } label: {
-            VStack(spacing: 10) {
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 64, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-                Text("Pausa")
-                    .font(Theme.titleFont(28))
-                    .foregroundStyle(.white)
-                Text("Toca para volver a la sala")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.secondaryText)
+            VStack(spacing: 12) {
+                Text("PAUSA")
+                    .font(Theme.titleFont(34))
+                    .foregroundStyle(Retro.yellow)
+                Text("TOCA PARA VOLVER A LA SALA")
+                    .font(Retro.font(13))
+                    .foregroundStyle(Retro.cyan)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black.opacity(0.5))
+            .background(.black.opacity(0.7))
         }
         .buttonStyle(.plain)
     }

@@ -91,7 +91,28 @@ final class EscuadronEngine {
     private var pendingWinner: Int?
 
     static let extraNames = ["Halcón", "Cometa", "Orión"]
-    static let extraColors: [Color] = [Color(hex: 0xFFD23F), Color(hex: 0x4FF2C9), Color(hex: 0xB65CFF)]
+    static let extraColors: [Color] = [Retro.yellow, Retro.green, Retro.magenta, Retro.orange, .white, Retro.cyan, Retro.red]
+
+    /// Elige colores para las naves extra que no se parezcan a los de los jugadores.
+    static func pickExtraColors(count: Int, avoiding taken: [Color]) -> [Color] {
+        func hsb(_ c: Color) -> (h: CGFloat, s: CGFloat) {
+            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(c).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+            return (h, s)
+        }
+        func close(_ a: Color, _ b: Color) -> Bool {
+            let x = hsb(a), y = hsb(b)
+            if x.s < 0.2 || y.s < 0.2 { return x.s < 0.2 && y.s < 0.2 }
+            let d = abs(x.h - y.h)
+            return min(d, 1 - d) < 0.07
+        }
+        var chosen: [Color] = []
+        for c in extraColors where chosen.count < count {
+            if !(taken + chosen).contains(where: { close($0, c) }) { chosen.append(c) }
+        }
+        for c in extraColors where chosen.count < count && !chosen.contains(c) { chosen.append(c) }
+        return chosen
+    }
 
     init(players: [Player], seed: UInt64 = .random(in: 0...UInt64.max)) {
         rng = SoloArcadeRandom(seed: seed)
@@ -101,11 +122,9 @@ final class EscuadronEngine {
             let controller: Controller = p.botDifficulty.map { .bot($0) } ?? .human(seat: i)
             list.append(Ship(name: p.name, color: p.color, controller: controller, sessionIndex: i, pos: .zero, angle: 0))
         }
-        var used = Set(list.map { "\($0.color)" })
+        let colors = Self.pickExtraColors(count: Self.shipCount - list.count, avoiding: list.map(\.color))
         for k in 0..<(Self.shipCount - list.count) {
-            var color = Self.extraColors[k % Self.extraColors.count]
-            if used.contains("\(color)") { color = [Color(hex: 0xECEFF4), Color(hex: 0xFF8A3D), Color(hex: 0x38D6FF)][k % 3] }
-            used.insert("\(color)")
+            let color = colors[k]
             list.append(Ship(name: Self.extraNames[k % Self.extraNames.count], color: color, controller: .bot(botLevel), sessionIndex: nil, pos: .zero, angle: 0))
         }
         ships = list
@@ -249,7 +268,7 @@ final class EscuadronEngine {
         ships[i].alive = false
         ships[i].deathTime = time
         sparks(at: ships[i].pos, color: ships[i].color, count: 34, speed: 260)
-        sparks(at: ships[i].pos, color: Color(hex: 0xFFC733), count: 18, speed: 180)
+        sparks(at: ships[i].pos, color: Retro.yellow, count: 18, speed: 180)
         particles.append(Particle(pos: ships[i].pos, vel: .zero, life: 0.6, maxLife: 0.6, color: ships[i].color, size: 70, ring: true))
         Haptics.thud()
         if let attacker {

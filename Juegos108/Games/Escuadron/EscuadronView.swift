@@ -157,8 +157,17 @@ struct EscuadronView: View {
                     engine.setWorld(renderer.worldSize)
                     let dt = clock.delta(now: timeline.date, paused: !session.isRunning)
                     engine.step(dt: dt)
-                    renderer.draw(ctx, size: size)
+                    renderer.drawWorld(ctx)
                 }
+            }
+            // Letreros y mandos en otra capa, sin pixelar, para que se lean nítidos.
+            .overlay {
+                TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { _ in
+                    Canvas { ctx, _ in
+                        EscuadronRenderer(engine: engine, layout: layout, input: input).drawHUD(ctx)
+                    }
+                }
+                .allowsHitTesting(false)
             }
             .overlay {
                 MultiTouchSurface { touches in

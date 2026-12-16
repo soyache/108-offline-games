@@ -60,8 +60,7 @@ final class CarritosEngine: SoloArcadeEngine {
     let playerColor: Color
 
     static let trafficColors: [Color] = [
-        Color(hex: 0x38D6FF), Color(hex: 0xFFD23F), Color(hex: 0xB65CFF), Color(hex: 0x3DDC84),
-        Color(hex: 0xECEFF4), Color(hex: 0xFF8A3D), Color(hex: 0x4D8BFF), Color(hex: 0xFF5CC8),
+        Retro.cyan, Retro.yellow, Retro.magenta, Retro.green, .white, Retro.orange, Retro.blue, Retro.red,
     ]
 
     init(playerColor: Color, seed: UInt64 = .random(in: 0...UInt64.max)) {
@@ -178,7 +177,7 @@ final class CarritosEngine: SoloArcadeEngine {
                 if abs(c.x - playerX) < 1.25 {
                     nearMisses += 1
                     bonus += Self.nearMissPoints
-                    popups.append(Popup(text: "¡Rozón! +\(Self.nearMissPoints)", x: playerX, born: time, color: Color(hex: 0x38D6FF)))
+                    popups.append(Popup(text: "¡Rozón! +\(Self.nearMissPoints)", x: playerX, born: time, color: Retro.cyan))
                     Haptics.tap()
                 }
             }
@@ -190,7 +189,7 @@ final class CarritosEngine: SoloArcadeEngine {
         for k in taken.reversed() {
             coins.remove(at: k)
             coinCount += 1
-            popups.append(Popup(text: "+\(Self.coinPoints)", x: playerX, born: time, color: Theme.accent))
+            popups.append(Popup(text: "+\(Self.coinPoints)", x: playerX, born: time, color: Retro.yellow))
             Haptics.tap()
         }
     }

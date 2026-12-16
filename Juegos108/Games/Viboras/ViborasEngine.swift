@@ -15,27 +15,25 @@ struct ViborasSkin {
     var stripe: Color
     var glow: Color
 
+    /// Colores eléctricos de la línea Arcade 80: cuerpo y franja.
     static let bots: [ViborasSkin] = [
-        ViborasSkin(body: Color(hex: 0xFF4D5E), stripe: Color(hex: 0xFFD23F), glow: Color(hex: 0xFF4D5E)),
-        ViborasSkin(body: Color(hex: 0x38D6FF), stripe: Color(hex: 0x1A4FBF), glow: Color(hex: 0x38D6FF)),
-        ViborasSkin(body: Color(hex: 0xB6F04A), stripe: Color(hex: 0x2E7D32), glow: Color(hex: 0xB6F04A)),
-        ViborasSkin(body: Color(hex: 0xFF8A3D), stripe: Color(hex: 0x3A1D0B), glow: Color(hex: 0xFF8A3D)),
-        ViborasSkin(body: Color(hex: 0xB65CFF), stripe: Color(hex: 0xFF5CC8), glow: Color(hex: 0xB65CFF)),
-        ViborasSkin(body: Color(hex: 0xFFD23F), stripe: Color(hex: 0x111111), glow: Color(hex: 0xFFD23F)),
-        ViborasSkin(body: Color(hex: 0x4FF2C9), stripe: Color(hex: 0x0E6B5C), glow: Color(hex: 0x4FF2C9)),
-        ViborasSkin(body: Color(hex: 0xECEFF4), stripe: Color(hex: 0xFF4D5E), glow: Color(hex: 0xFFFFFF)),
-        ViborasSkin(body: Color(hex: 0x4D8BFF), stripe: Color(hex: 0xECEFF4), glow: Color(hex: 0x4D8BFF)),
-        ViborasSkin(body: Color(hex: 0xFF5CC8), stripe: Color(hex: 0x7A2B8F), glow: Color(hex: 0xFF5CC8)),
-        ViborasSkin(body: Color(hex: 0x3DDC84), stripe: Color(hex: 0xFFD23F), glow: Color(hex: 0x3DDC84)),
-        ViborasSkin(body: Color(hex: 0x7A6BFF), stripe: Color(hex: 0x38D6FF), glow: Color(hex: 0x7A6BFF)),
-        ViborasSkin(body: Color(hex: 0x2B2F3A), stripe: Color(hex: 0xFF8A3D), glow: Color(hex: 0xFF8A3D)),
-        ViborasSkin(body: Color(hex: 0xFF6B6B), stripe: Color(hex: 0xFFFFFF), glow: Color(hex: 0xFF6B6B)),
+        ViborasSkin(body: Retro.red, stripe: Retro.yellow, glow: Retro.red),
+        ViborasSkin(body: Retro.cyan, stripe: Retro.blue, glow: Retro.cyan),
+        ViborasSkin(body: Retro.green, stripe: Retro.darkGreen, glow: Retro.green),
+        ViborasSkin(body: Retro.orange, stripe: Retro.darkRed, glow: Retro.orange),
+        ViborasSkin(body: Retro.magenta, stripe: Retro.blue, glow: Retro.magenta),
+        ViborasSkin(body: Retro.yellow, stripe: .black, glow: Retro.yellow),
+        ViborasSkin(body: .white, stripe: Retro.red, glow: .white),
+        ViborasSkin(body: Retro.blue, stripe: Retro.cyan, glow: Retro.blue),
+        ViborasSkin(body: Retro.magenta, stripe: Retro.yellow, glow: Retro.magenta),
+        ViborasSkin(body: Retro.green, stripe: Retro.yellow, glow: Retro.green),
+        ViborasSkin(body: Retro.red, stripe: .white, glow: Retro.red),
+        ViborasSkin(body: Retro.cyan, stripe: Retro.magenta, glow: Retro.cyan),
+        ViborasSkin(body: Retro.darkGray, stripe: Retro.orange, glow: Retro.orange),
+        ViborasSkin(body: Retro.orange, stripe: Retro.yellow, glow: Retro.orange),
     ]
 
-    static let foodColors: [Color] = [
-        Color(hex: 0xFF4D5E), Color(hex: 0xFFD23F), Color(hex: 0xB6F04A), Color(hex: 0x38D6FF),
-        Color(hex: 0xB65CFF), Color(hex: 0xFF8A3D), Color(hex: 0x4FF2C9), Color(hex: 0xFF5CC8),
-    ]
+    static let foodColors: [Color] = [Retro.red, Retro.yellow, Retro.green, Retro.cyan, Retro.magenta, Retro.orange, .white, Retro.blue]
 }
 
 /// Una víbora (tuya o de la computadora).
@@ -212,7 +210,7 @@ final class ViborasEngine {
         let p = safeSpawnPoint(minDistance: 420)
         // Empieza mirando más o menos hacia el centro, lejos del borde.
         let a = atan2(-Double(p.y), -Double(p.x)) + Double.random(in: -0.8...0.8, using: &rng)
-        let s = ViborasSnake(id: takeID(), name: playerName, isPlayer: true, skin: ViborasSkin(body: playerColor, stripe: .black.opacity(0.28), glow: playerColor), at: p, angle: a, mass: 20, skill: 1, aggression: 0)
+        let s = ViborasSnake(id: takeID(), name: playerName, isPlayer: true, skin: ViborasSkin(body: playerColor, stripe: .black.opacity(0.35), glow: playerColor), at: p, angle: a, mass: 20, skill: 1, aggression: 0)
         snakes.append(s)
         camera = p
         phase = .playing
