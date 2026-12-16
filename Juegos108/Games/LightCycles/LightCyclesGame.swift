@@ -100,11 +100,7 @@ final class LightCyclesGame {
                 points[w] += 1
                 if points[w] >= Self.roundsToWin {
                     isOver = true
-                    let final = points
-                    Task { @MainActor [weak self] in
-                        try? await Task.sleep(for: .milliseconds(1200))
-                        self?.onGameOver?(w, final)
-                    }
+                    onGameOver?(w, points)
                 }
             }
         }
@@ -186,7 +182,7 @@ final class LightCyclesGame {
         let borderA = toScreen(CGPoint(x: offU, y: offV))
         let borderB = toScreen(CGPoint(x: offU + cell * CGFloat(b.length), y: offV + cell * CGFloat(b.width)))
         let border = CGRect(x: min(borderA.x, borderB.x), y: min(borderA.y, borderB.y), width: abs(borderA.x - borderB.x), height: abs(borderA.y - borderB.y))
-        ctx.stroke(Path(border.insetBy(dx: 3, dy: 3)), with: .color(.white), lineWidth: 4)
+        ctx.stroke(Path(border.insetBy(dx: 3, dy: 3)), with: .color(.white), lineWidth: 6)
 
         // Estelas
         for i in 0..<2 {

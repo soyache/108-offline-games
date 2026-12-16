@@ -31,7 +31,7 @@ struct LightCyclesView: View {
         .onAppear {
             game.onGameOver = { [session] winner, points in
                 Task {
-                    guard await session.wait(.zero) else { return }
+                    guard await session.wait(.milliseconds(1200)) else { return }
                     session.finish(winner: winner, scores: points)
                 }
             }
