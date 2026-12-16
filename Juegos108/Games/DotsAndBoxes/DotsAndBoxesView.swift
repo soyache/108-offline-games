@@ -190,6 +190,19 @@ struct DotsAndBoxesBoardView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tablero de Puntos y cajas")
+        .accessibilityChildren {
+            // Una línea libre por elemento: se recorren y se trazan con VoiceOver.
+            VStack {
+                ForEach(game.board.freeLines, id: \.self) { line in
+                    let ((r1, c1), (r2, _)) = game.board.endpoints(line)
+                    Rectangle()
+                        .accessibilityElement()
+                        .accessibilityLabel("Línea \(r1 == r2 ? "horizontal" : "vertical"), fila \(r1 + 1), columna \(c1 + 1)")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { game.tap(line: line) }
+                }
+            }
+        }
     }
 
     /// La línea libre cuyo centro está más cerca del toque (si está razonablemente cerca).
