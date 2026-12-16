@@ -1,0 +1,463 @@
+import SwiftUI
+
+/// Estado de una tanda de penales.
+@MainActor
+@Observable
+final class PenaltiesGame {
+    enum Phase: Equatable {
+        case choosing
+        case kicking
+        case result(PenaltyResult)
+        case over
+    }
+
+    let session: GameSession
+    private(set) var shootout: PenaltyShootout
+    private(set) var phase: Phase = .choosing
+    private(set) var shot: PenaltyZone?
+    private(set) var dive: PenaltyZone?
+    /// Historial para que el bot aprenda: tiros y lanzadas de cada jugador.
+    private(set) var shotsBy: [[PenaltyZone]] = [[], []]
+    private(set) var divesBy: [[PenaltyZone]] = [[], []]
+    /// Para la animación de la escena (0 = antes del tiro, 1 = balón en el arco).
+    private(set) var kickProgress: CGFloat = 0
+    @ObservationIgnored private var rng = SystemRandomNumberGenerator()
+
+    init(session: GameSession) {
+        self.session = session
+        self.shootout = PenaltyShootout(firstKicker: session.startingPlayerIndex)
+    }
+
+    var kicker: Int { shootout.kicker }
+    var keeper: Int { shootout.keeper }
+
+    func start() { botsChoose() }
+
+    /// Elección de un humano en su panel. Las zonas siempre vienen del punto de vista del pateador.
+    func choose(_ zone: PenaltyZone, by player: Int) {
+        guard phase == .choosing, session.players[player].isHuman else { return }
+        if player == kicker, shot == nil {
+            shot = zone
+        } else if player == keeper, dive == nil {
+            dive = zone
+        } else { return }
+        Haptics.tap()
+        resolveIfReady()
+    }
+
+    func hasChosen(_ player: Int) -> Bool {
+        player == kicker ? shot != nil : dive != nil
+    }
+
+    private func botsChoose() {
+        let k = kicker, g = keeper
+        if let d = session.players[k].botDifficulty {
+            let zone = PenaltyAI.shoot(difficulty: d, keeperDives: divesBy[g], using: &rng)
+            schedule { [weak self] in
+                guard let self, self.shot == nil else { return }
+                self.shot = zone
+            }
+        }
+        if let d = session.players[g].botDifficulty {
+            let zone = PenaltyAI.dive(difficulty: d, shots: shotsBy[k], using: &rng)
+            schedule { [weak self] in
+                guard let self, self.dive == nil else { return }
+                self.dive = zone
+            }
+        }
+    }
+
+    private func schedule(_ action: @escaping @MainActor () -> Void) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1200)))
+            guard phase == .choosing else { return }
+            action()
+            resolveIfReady()
+        }
+    }
+
+    private func resolveIfReady() {
+        guard phase == .choosing, let shot, let dive else { return }
+        let result = PenaltyRules.resolve(shot: shot, dive: dive, using: &rng)
+        let k = kicker, g = keeper
+        shotsBy[k].append(shot)
+        divesBy[g].append(dive)
+        phase = .kicking
+        Haptics.hit()
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            withAnimation(.easeOut(duration: 0.55)) { kickProgress = 1 }
+            try? await Task.sleep(for: .milliseconds(650))
+            shootout.record(goal: result.isGoal)
+            withAnimation(.spring(duration: 0.35)) { phase = .result(result) }
+            if result.isGoal { Haptics.thud() } else { Haptics.selection() }
+            try? await Task.sleep(for: .milliseconds(1500))
+            if let w = shootout.winner {
+                phase = .over
+                session.finish(winner: w, scores: shootout.goals)
+                return
+            }
+            withAnimation(.spring(duration: 0.3)) {
+                self.shot = nil
+                self.dive = nil
+                kickProgress = 0
+                phase = .choosing
+            }
+            botsChoose()
+        }
+    }
+}
+
+struct PenaltiesView: View {
+    let session: GameSession
+    @State private var game: PenaltiesGame
+
+    init(session: GameSession) {
+        self.session = session
+        _game = State(initialValue: PenaltiesGame(session: session))
+    }
+
+    var body: some View {
+        FaceOffLayout(sceneFraction: 0.32) { i in
+            PenaltiesPanel(game: game, player: i)
+        } scene: {
+            PenaltiesScene(game: game)
+        }
+        .onAppear { game.start() }
+    }
+}
+
+// MARK: - Panel de cada jugador
+
+private struct PenaltiesPanel: View {
+    let game: PenaltiesGame
+    let player: Int
+
+    private var me: Player { game.session.players[player] }
+    private var isKicker: Bool { game.kicker == player }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            header
+            Group {
+                if game.phase == .choosing && !game.hasChosen(player) && me.isHuman {
+                    VStack(spacing: 6) {
+                        Text(isKicker ? "Patea: ¿a dónde tiras?" : "Atajas: ¿a dónde te lanzas?")
+                            .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                            .foregroundStyle(.white)
+                        PenaltiesGoalPicker(color: me.color, mirrored: !isKicker) { zone in
+                            game.choose(zone, by: player)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                } else {
+                    Label(statusText, systemImage: statusSymbol)
+                        .font(.system(.headline, design: .rounded).weight(.bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .padding(12)
+        .frame(maxWidth: 520, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(me.color.opacity(game.phase == .choosing && !game.hasChosen(player) ? 0.16 : 0.07))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(me.color.opacity(0.5), lineWidth: 1.5))
+        .frame(maxWidth: .infinity)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            PlayerAvatar(player: me, size: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(me.name)
+                    .font(.system(.headline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(isKicker ? "Patea" : "Portero")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(me.color)
+            }
+            Spacer(minLength: 4)
+            PenaltiesKickDots(kicks: game.shootout.kicks[player], color: me.color)
+            Text("\(game.shootout.goals[player])")
+                .font(Theme.titleFont(26))
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .animation(.spring, value: game.shootout.goals[player])
+        }
+    }
+
+    private var statusText: String {
+        switch game.phase {
+        case .choosing:
+            if me.isBot && !game.hasChosen(player) { return "Pensando…" }
+            return "¡Listo! Esperando al rival"
+        case .kicking: return isKicker ? "¡Tiro!" : "¡Atento!"
+        case .result(let r):
+            switch r {
+            case .goal: return isKicker ? "¡Golazo!" : "Te metieron gol"
+            case .saved: return isKicker ? "Te lo atajaron" : "¡Atajadón!"
+            case .missed: return isKicker ? "Se fue afuera" : "¡Se fue afuera!"
+            }
+        case .over: return "Fin de la tanda"
+        }
+    }
+
+    private var statusSymbol: String {
+        switch game.phase {
+        case .choosing: me.isBot && !game.hasChosen(player) ? "cpu" : "checkmark.circle.fill"
+        case .result(.goal): isKicker ? "star.fill" : "xmark.circle"
+        case .result: isKicker ? "xmark.circle" : "hand.raised.fill"
+        default: "soccerball"
+        }
+    }
+}
+
+/// Puntos de la tanda: verde = gol, rojo = fallado, gris = por patear.
+private struct PenaltiesKickDots: View {
+    let kicks: [Bool]
+    let color: Color
+
+    var body: some View {
+        let slots = max(PenaltyShootout.regulationKicks, kicks.count)
+        HStack(spacing: 4) {
+            ForEach(0..<slots, id: \.self) { k in
+                Group {
+                    if k < kicks.count {
+                        Image(systemName: kicks[k] ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(kicks[k] ? Color(hex: 0x3DDC84) : Color(hex: 0xFF4D5E))
+                    } else {
+                        Image(systemName: "circle")
+                            .foregroundStyle(.white.opacity(0.3))
+                    }
+                }
+                .font(.system(size: 13, weight: .bold))
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+    }
+}
+
+/// Arco con 6 zonas para tocar. El portero lo ve "desde adentro" (espejado).
+private struct PenaltiesGoalPicker: View {
+    let color: Color
+    let mirrored: Bool
+    var onPick: (PenaltyZone) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let w = min(proxy.size.width, proxy.size.height * 2.4)
+            let h = w / 2.4
+            let cellW = w / 3, cellH = h / 2
+            ZStack(alignment: .topLeading) {
+                // Red
+                Canvas { ctx, size in
+                    var net = Path()
+                    let step: CGFloat = 12
+                    var x: CGFloat = 0
+                    while x <= size.width { net.move(to: CGPoint(x: x, y: 0)); net.addLine(to: CGPoint(x: x, y: size.height)); x += step }
+                    var y: CGFloat = 0
+                    while y <= size.height { net.move(to: CGPoint(x: 0, y: y)); net.addLine(to: CGPoint(x: size.width, y: y)); y += step }
+                    ctx.stroke(net, with: .color(.white.opacity(0.12)), lineWidth: 1)
+                }
+                ForEach(0..<6, id: \.self) { cell in
+                    let col = cell % 3, row = cell / 3
+                    Button {
+                        let zoneCol = mirrored ? 2 - col : col
+                        onPick(PenaltyZone(column: zoneCol, row: row))
+                    } label: {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(color.opacity(0.18))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(color.opacity(0.6), lineWidth: 1.5))
+                            .overlay(Image(systemName: "scope").font(.system(size: min(cellW, cellH) * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
+                            .padding(4)
+                    }
+                    .buttonStyle(CardPressStyle())
+                    .frame(width: cellW, height: cellH)
+                    .offset(x: CGFloat(col) * cellW, y: CGFloat(row) * cellH)
+                    .accessibilityLabel(zoneName(col: mirrored ? 2 - col : col, row: row))
+                }
+            }
+            .frame(width: w, height: h)
+            .overlay(
+                // Postes y travesaño
+                PenaltiesGoalFrame()
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .allowsHitTesting(false)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func zoneName(col: Int, row: Int) -> String {
+        let side = ["izquierda", "centro", "derecha"][col]
+        return (row == 0 ? "Arriba " : "Abajo ") + side
+    }
+}
+
+/// Postes y travesaño: forma de "∏".
+private struct PenaltiesGoalFrame: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        return p
+    }
+}
+
+// MARK: - Escena central
+
+/// Arco visto desde el pateador, con portero, balón y el resultado.
+private struct PenaltiesScene: View {
+    let game: PenaltiesGame
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            // En vertical (cara a cara) la escena mira hacia el pateador.
+            let wide = size.width >= size.height
+            let facingTop = wide && game.kicker == 1
+            ZStack {
+                Canvas { ctx, s in draw(ctx, size: s) }
+                resultBanner
+            }
+            .rotationEffect(.degrees(facingTop ? 180 : 0))
+            .animation(.spring(duration: 0.4), value: facingTop)
+        }
+        .padding(6)
+        .accessibilityElement()
+        .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder private var resultBanner: some View {
+        if case .result(let r) = game.phase {
+            Text(r == .goal ? "¡GOOOL!" : (r == .saved ? "¡ATAJADA!" : "¡AFUERA!"))
+                .font(Theme.titleFont(34))
+                .foregroundStyle(r == .goal ? Theme.accent : .white)
+                .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
+                .transition(.scale(scale: 0.4).combined(with: .opacity))
+        }
+    }
+
+    private var accessibilityText: String {
+        let g = game.shootout.goals
+        return "Penales. \(game.session.players[0].name) \(g[0]), \(game.session.players[1].name) \(g[1])"
+    }
+
+    private func draw(_ ctx: GraphicsContext, size: CGSize) {
+        let full = CGRect(origin: .zero, size: size)
+        ctx.fill(Path(roundedRect: full, cornerRadius: 22), with: .linearGradient(
+            Gradient(colors: [Color(hex: 0x0B3D2E), Color(hex: 0x14804A)]),
+            startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+        // Franjas de pasto
+        for k in 0..<8 where k % 2 == 0 {
+            let y = size.height * (0.45 + CGFloat(k) * 0.07)
+            ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height * 0.07)), with: .color(.white.opacity(0.04)))
+        }
+
+        // Arco
+        let goalW = min(size.width * 0.78, size.height * 1.5)
+        let goalH = goalW / 2.6
+        let goal = CGRect(x: (size.width - goalW) / 2, y: size.height * 0.12, width: goalW, height: goalH)
+        var net = Path()
+        let step = max(6, goalW / 28)
+        var x = goal.minX
+        while x <= goal.maxX { net.move(to: CGPoint(x: x, y: goal.minY)); net.addLine(to: CGPoint(x: x, y: goal.maxY)); x += step }
+        var y = goal.minY
+        while y <= goal.maxY { net.move(to: CGPoint(x: goal.minX, y: y)); net.addLine(to: CGPoint(x: goal.maxX, y: y)); y += step }
+        ctx.stroke(net, with: .color(.white.opacity(0.18)), lineWidth: 1)
+        // Línea de gol y área chica
+        var line = Path()
+        line.move(to: CGPoint(x: 0, y: goal.maxY)); line.addLine(to: CGPoint(x: size.width, y: goal.maxY))
+        ctx.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 2)
+        var frame = Path()
+        frame.move(to: CGPoint(x: goal.minX, y: goal.maxY))
+        frame.addLine(to: CGPoint(x: goal.minX, y: goal.minY))
+        frame.addLine(to: CGPoint(x: goal.maxX, y: goal.minY))
+        frame.addLine(to: CGPoint(x: goal.maxX, y: goal.maxY))
+        ctx.stroke(frame, with: .color(.white), style: StrokeStyle(lineWidth: max(4, goalW * 0.018), lineCap: .round, lineJoin: .round))
+
+        let t = game.kickProgress
+        let keeperColor = game.session.players[game.keeper].color
+
+        // Portero: del centro hacia su zona.
+        let rest = CGPoint(x: goal.midX, y: goal.maxY - goalH * 0.38)
+        var keeperTarget = rest
+        var tilt: Double = 0
+        if let dive = game.dive, game.phase != .choosing {
+            keeperTarget = CGPoint(
+                x: goal.minX + goalW * (CGFloat(dive.column) + 0.5) / 3,
+                y: goal.minY + goalH * (dive.row == 0 ? 0.32 : 0.62)
+            )
+            tilt = dive.column == 0 ? -70 : (dive.column == 2 ? 70 : 0)
+        }
+        let kp = CGPoint(x: rest.x + (keeperTarget.x - rest.x) * t, y: rest.y + (keeperTarget.y - rest.y) * t)
+        drawKeeper(ctx, at: kp, height: goalH * 0.72, tilt: tilt * Double(t), color: keeperColor)
+
+        // Balón: del punto penal a su zona (o por encima del travesaño si se fue afuera).
+        let spot = CGPoint(x: size.width / 2, y: size.height * 0.86)
+        var target = spot
+        if let shot = game.shot, game.phase != .choosing {
+            target = CGPoint(
+                x: goal.minX + goalW * (CGFloat(shot.column) + 0.5) / 3,
+                y: goal.minY + goalH * (shot.row == 0 ? 0.25 : 0.72)
+            )
+            if case .result(.missed) = game.phase {
+                target = CGPoint(x: target.x + (shot.column == 1 ? 0 : (shot.column == 0 ? -goalW * 0.2 : goalW * 0.2)), y: goal.minY - goalH * 0.35)
+            }
+            if case .result(.saved) = game.phase {
+                target = CGPoint(x: (target.x + kp.x) / 2, y: goal.maxY + goalH * 0.25)
+            }
+        }
+        let bp = CGPoint(x: spot.x + (target.x - spot.x) * t, y: spot.y + (target.y - spot.y) * t)
+        let r = max(7, goalH * (0.13 - 0.05 * t))
+        ctx.fill(Path(ellipseIn: CGRect(x: bp.x - r, y: bp.y + r * 0.6, width: r * 2, height: r * 0.7)), with: .color(.black.opacity(0.25)))
+        var ball = ctx
+        ball.translateBy(x: bp.x, y: bp.y)
+        ball.rotate(by: .degrees(Double(t) * 540))
+        let ballRect = CGRect(x: -r, y: -r, width: r * 2, height: r * 2)
+        ball.fill(Path(ellipseIn: ballRect), with: .color(.white))
+        var symbol = ball.resolve(Image(systemName: "soccerball"))
+        symbol.shading = .color(.black)
+        ball.draw(symbol, in: ballRect)
+    }
+
+    private func drawKeeper(_ ctx: GraphicsContext, at p: CGPoint, height h: CGFloat, tilt: Double, color: Color) {
+        var c = ctx
+        c.translateBy(x: p.x, y: p.y)
+        c.rotate(by: .degrees(tilt))
+        let body = CGRect(x: -h * 0.17, y: -h * 0.2, width: h * 0.34, height: h * 0.5)
+        // Brazos
+        var arms = Path()
+        arms.move(to: CGPoint(x: -h * 0.42, y: -h * 0.42))
+        arms.addLine(to: CGPoint(x: -h * 0.15, y: -h * 0.12))
+        arms.addLine(to: CGPoint(x: h * 0.15, y: -h * 0.12))
+        arms.addLine(to: CGPoint(x: h * 0.42, y: -h * 0.42))
+        c.stroke(arms, with: .color(color), style: StrokeStyle(lineWidth: h * 0.1, lineCap: .round, lineJoin: .round))
+        // Piernas
+        var legs = Path()
+        legs.move(to: CGPoint(x: -h * 0.09, y: h * 0.28)); legs.addLine(to: CGPoint(x: -h * 0.16, y: h * 0.55))
+        legs.move(to: CGPoint(x: h * 0.09, y: h * 0.28)); legs.addLine(to: CGPoint(x: h * 0.16, y: h * 0.55))
+        c.stroke(legs, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: h * 0.09, lineCap: .round))
+        c.fill(Path(roundedRect: body, cornerRadius: h * 0.08), with: .color(color))
+        // Guantes
+        for gx in [-h * 0.42, h * 0.42] {
+            c.fill(Path(ellipseIn: CGRect(x: gx - h * 0.07, y: -h * 0.49, width: h * 0.14, height: h * 0.14)), with: .color(.white))
+        }
+        // Cabeza
+        c.fill(Path(ellipseIn: CGRect(x: -h * 0.11, y: -h * 0.44, width: h * 0.22, height: h * 0.22)), with: .color(Color(hex: 0xF1C27D)))
+    }
+}
+
+#Preview {
+    let store = ProfileStore.preview()
+    let players = [store.resolve(.profile(store.profiles[0].id)), store.resolve(.bot(.medium))]
+    return GameHostView(session: GameSession(definition: PenaltiesModule.definition, players: players, store: nil))
+}
