@@ -34,7 +34,9 @@ struct GameHostView: View {
             session.isPaused = showing
         }
         .animation(.spring(duration: 0.4), value: session.outcome)
-        .confirmationDialog("¿Salir de la partida?", isPresented: $confirmExit, titleVisibility: .visible) {
+        // Alerta y no confirmationDialog: con el Duo abierto (ancho regular) el diálogo se vuelve un
+        // popover sin el botón "Seguir jugando" y anclado lejos de la X.
+        .alert("¿Salir de la partida?", isPresented: $confirmExit) {
             Button("Salir", role: .destructive) { dismiss() }
             Button("Seguir jugando", role: .cancel) {}
         } message: {
