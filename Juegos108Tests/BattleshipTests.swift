@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Juegos108
 
@@ -25,6 +26,19 @@ struct BattleshipTests {
         #expect(grid.fire(at: 0) == nil)
         #expect(grid.fire(at: 1) == .sunk(length: 2))
         #expect(grid.allSunk)
+    }
+
+    @Test func alDestruirUnBarcoSuAlrededorQuedaMarcado() {
+        var grid = BattleshipGrid(ships: [
+            BattleshipShip(length: 2, cells: [44, 45]),
+            BattleshipShip(length: 2, cells: [0, 10]),
+        ])
+        grid.fire(at: 44)
+        // Solo tocado: todavía hay que buscarle el resto.
+        #expect(grid.isWorthFiring(at: 45) && grid.isWorthFiring(at: 34))
+        grid.fire(at: 45)
+        for cell in [33, 34, 35, 36, 43, 46, 53, 54, 55, 56] { #expect(!grid.isWorthFiring(at: cell)) }
+        #expect(grid.isWorthFiring(at: 0) && grid.isWorthFiring(at: 47))
     }
 
     @Test func hardBotFollowsUpAHit() {
@@ -94,6 +108,38 @@ struct BattleshipTests {
         game.move(0, to: cells)
         game.confirmPlacement()
         #expect(game.phase == .battle)
+    }
+
+    @MainActor
+    @Test func entreDosPersonasCadaQuienJuegaEnSuMitad() {
+        let store = ProfileStore.preview()
+        let players = [store.resolve(.profile(store.profiles[0].id)), store.resolve(.profile(store.profiles[1].id))]
+        let game = BattleshipGame(session: GameSession(definition: BattleshipModule.definition, players: players, store: nil))
+        let first = game.current
+        // Acomoda uno, tapado hasta que diga que está listo, y luego el otro.
+        #expect(game.phase == .placing(first) && game.curtainFor == first)
+        game.liftCurtain()
+        game.confirmPlacement()
+        #expect(game.phase == .placing(1 - first) && game.curtainFor == 1 - first)
+        #expect(game.isFleetReady(first) && !game.isFleetReady(1 - first))
+        game.liftCurtain()
+        game.confirmPlacement()
+        // En el combate ya nadie tapa la pantalla, y solo dispara quien tiene el turno.
+        #expect(game.phase == .battle && game.curtainFor == nil)
+        game.tap(0, by: 1 - first)
+        #expect(game.grids[first].shots.isEmpty)
+        game.tap(0, by: first)
+        #expect(game.grids[1 - first].shots == [0])
+    }
+
+    @Test func lasMitadesMiranACadaExtremoYLibranElPliegue() {
+        let alta = BattleshipSeats(size: CGSize(width: 680, height: 960), fold: CGRect(x: 0, y: 470, width: 680, height: 20))
+        #expect(alta.places.map(\.angle) == [0, 180])
+        #expect(alta.places[0].center.y - alta.places[0].size.height / 2 == 490)
+        #expect(alta.places[1].center.y + alta.places[1].size.height / 2 == 470)
+        let ancha = BattleshipSeats(size: CGSize(width: 600, height: 450), fold: nil)
+        #expect(ancha.places.map(\.angle) == [90, -90])
+        #expect(ancha.places.allSatisfy { $0.size == CGSize(width: 450, height: 300) })
     }
 
     @Test func losDibujosMidenLoQueElBarco() {

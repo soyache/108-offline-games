@@ -84,6 +84,20 @@ enum BattleshipSprites {
         "....RR....",
     ]
 
+    /// Tachado sobre cada casilla de un barco destruido.
+    static let tachado = [
+        "..........",
+        ".KKK..KKK.",
+        ".KRRKKRRK.",
+        ".KRRRRRRK.",
+        "..KRRRRK..",
+        "..KRRRRK..",
+        ".KRRRRRRK.",
+        ".KRRKKRRK.",
+        ".KKK..KKK.",
+        "..........",
+    ]
+
     /// El barco número `index` de la flota. Los dos de tres casillas son distintos.
     static func rows(length: Int, index: Int) -> [String] {
         switch length {
@@ -101,9 +115,9 @@ enum BattleshipSprites {
         return (0..<width).map { y in String(letters.map { $0[width - 1 - y] }) }
     }
 
-    /// Hundido: el mismo dibujo en rojos, sin detalles de color.
+    /// Hundido: el mismo dibujo en gris quemado, apagado. El rojo y las llamas son de los que siguen a flote.
     static func hundido(_ rows: [String]) -> [String] {
-        let quemado: [Character: Character] = ["W": "R", "C": "K", "Y": "R", "O": "R", "P": "D", "A": "D", "S": "D"]
+        let quemado: [Character: Character] = ["W": "A", "C": "K", "Y": "S", "O": "S", "R": "S", "P": "S", "A": "S", "S": "K"]
         return rows.map { String($0.map { quemado[$0] ?? $0 }) }
     }
 

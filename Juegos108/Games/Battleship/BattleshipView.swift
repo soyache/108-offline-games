@@ -16,9 +16,9 @@ final class BattleshipGame {
     private(set) var grids: [BattleshipGrid]
     private(set) var phase: Phase
     private(set) var current: Int
-    /// Jugador que está mirando la pantalla (cuyo mar propio se muestra).
-    private(set) var viewer: Int
-    /// Cortina "pasa el teléfono a…" (solo entre dos personas).
+    /// Contra la computadora, la persona que juega (cuyo mar propio se muestra).
+    let viewer: Int
+    /// Entre dos personas, quien está por acomodar su flota: no se ve hasta que diga que está listo.
     private(set) var curtainFor: Int?
     private(set) var lastShot: (cell: Int, result: BattleshipShot)?
     private(set) var isResolving = false
@@ -61,6 +61,11 @@ final class BattleshipGame {
         return grids[p].crowded.isEmpty
     }
 
+    /// `true` si ese jugador ya acomodó su flota.
+    func isFleetReady(_ player: Int) -> Bool {
+        phase != .placing(player) && !pendingPlacement.contains(player)
+    }
+
     func move(_ ship: Int, to cells: [Int]) {
         guard case .placing(let p) = phase, cells != grids[p].ships[ship].cells else { return }
         grids[p].place(ship, at: cells)
@@ -91,28 +96,26 @@ final class BattleshipGame {
         if let next = pendingPlacement.first {
             pendingPlacement.removeFirst()
             phase = .placing(next)
-            viewer = next
             curtainFor = next
         } else {
             phase = .battle
-            viewer = bothHuman ? current : viewer
-            curtainFor = bothHuman ? current : nil
+            curtainFor = nil
             scheduleBotIfNeeded()
         }
     }
 
     func liftCurtain() {
-        guard let p = curtainFor else { return }
-        viewer = p
+        guard curtainFor != nil else { return }
         curtainFor = nil
         Haptics.tap()
     }
 
     // MARK: Batalla
 
-    func tap(_ cell: Int) {
-        guard phase == .battle, curtainFor == nil, !isResolving, !currentIsBot, viewer == current else { return }
-        guard !grids[1 - current].shots.contains(cell) else { Haptics.error(); Sonido.play(.error); return }
+    /// Disparo de `player` al mar rival; fuera de su turno no hace nada.
+    func tap(_ cell: Int, by player: Int) {
+        guard phase == .battle, !isResolving, !currentIsBot, player == current else { return }
+        guard grids[1 - current].isWorthFiring(at: cell) else { Haptics.error(); Sonido.play(.error); return }
         fire(at: cell)
     }
 
@@ -160,9 +163,6 @@ final class BattleshipGame {
             guard phase == .battle else { return }
             current = 1 - current
             lastShot = nil
-            if bothHuman {
-                curtainFor = current
-            }
             scheduleBotIfNeeded()
         }
     }
@@ -190,37 +190,31 @@ struct BattleshipView: View {
     }
 
     var body: some View {
-        ZStack {
-            FoldAwareSplit {
-                Group {
-                    if case .placing(let p) = game.phase {
-                        BattleshipPlacementView(game: game, player: p)
-                    } else {
-                        BattleshipBattleView(game: game)
+        Group {
+            if game.bothHuman {
+                BattleshipDuelView(game: game)
+            } else {
+                FoldAwareSplit {
+                    Group {
+                        if case .placing(let p) = game.phase {
+                            BattleshipPlacementView(game: game, player: p)
+                        } else {
+                            BattleshipBattleView(game: game)
+                        }
                     }
+                    .padding(14)
+                } secondary: {
+                    DuelHUD(
+                        session: session,
+                        activeIndex: game.phase == .battle ? game.current : nil,
+                        detail: { "\(game.grids[$0].shipsAfloat)" },
+                        caption: { _ in "barcos a flote" },
+                        message: message
+                    )
+                    .dejaEspacioSalir()
                 }
-                .padding(14)
-            } secondary: {
-                DuelHUD(
-                    session: session,
-                    activeIndex: game.phase == .battle ? game.current : nil,
-                    detail: { "\(game.grids[$0].shipsAfloat)" },
-                    caption: { _ in "barcos a flote" },
-                    message: message
-                )
-                .dejaEspacioSalir()
-            }
-
-            if let p = game.curtainFor {
-                BattleshipCurtain(player: session.players[p], placing: game.phase != .battle) {
-                    withAnimation(.linear(duration: 0.14)) { game.liftCurtain() }
-                }
-                // Entra de golpe: si apareciera poco a poco se vería la flota del otro.
-                .transition(.asymmetric(insertion: .identity, removal: .opacity))
-                .zIndex(5)
             }
         }
-        .animation(.linear(duration: 0.14), value: game.curtainFor)
         .onAppear { game.start() }
     }
 
@@ -235,7 +229,7 @@ struct BattleshipView: View {
                 switch shot.result {
                 case .miss: return "Agua"
                 case .hit: return "¡Tocado!"
-                case .sunk(let length): return "¡Hundido! Barco de \(length)"
+                case .sunk(let length): return "¡Barco de \(length) destruido!"
                 }
             }
             let p = session.players[game.current]
@@ -275,7 +269,7 @@ struct BattleshipPlacementView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .barraDuo(game.curtainFor == nil ? [ready] : [])
+        .barraDuo([ready])
     }
 }
 
@@ -296,9 +290,9 @@ struct BattleshipFleetEditor: View {
             BattleshipSeaView(
                 grid: grid,
                 color: game.session.players[player].color,
-                revealShips: game.curtainFor == nil,
+                revealShips: true,
                 lifted: lifted,
-                crowded: game.curtainFor == nil ? grid.crowded.subtracting(lifted.map { [$0.ship] } ?? []) : [],
+                crowded: grid.crowded.subtracting(lifted.map { [$0.ship] } ?? []),
                 label: "Tu flota",
                 onTap: { tapped in
                     if let ship = nearestShip(to: tapped) { game.rotate(ship, around: tapped) }
@@ -383,7 +377,7 @@ struct BattleshipBattleView: View {
                         revealShips: game.phase == .over,
                         lastShot: game.current == game.viewer ? game.lastShot?.cell : nil,
                         fx: game.fx[game.targetIndex],
-                        onTap: { game.tap($0) }
+                        onTap: { game.tap($0, by: game.viewer) }
                     )
                 }
                 .frame(width: sea, height: sea + labels)
@@ -472,7 +466,11 @@ struct BattleshipSeaView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .boardAccessibility("\(label ?? (onTap == nil ? "Tu flota" : "Mar rival")), \(grid.shipsAfloat) barcos a flote", rows: n, columns: n) { cell in
-            if grid.shots.contains(cell) { return grid.shipIndex(at: cell) == nil ? "agua" : "tocado" }
+            if grid.shots.contains(cell) {
+                guard let ship = grid.shipIndex(at: cell) else { return "agua" }
+                return grid.isSunk(ship) ? "barco destruido" : "tocado"
+            }
+            if grid.knownWater.contains(cell) { return "agua" }
             return revealShips && grid.shipIndex(at: cell) != nil ? "barco" : "sin disparar"
         } action: { onTap?($0) }
     }
@@ -518,12 +516,20 @@ struct BattleshipSeaView: View {
 
     private func drawShots(_ ctx: inout GraphicsContext, cell: CGFloat) {
         let fire = Image(uiImage: PixelSpriteCache.image(rows: BattleshipSprites.fuego, tint: .white)).interpolation(.none)
+        let cross = Image(uiImage: PixelSpriteCache.image(rows: BattleshipSprites.tachado, tint: .white)).interpolation(.none)
+        // Alrededor de un barco destruido solo hay agua: se marca sola, más tenue que un disparo.
+        for water in grid.knownWater.subtracting(grid.shots) {
+            let r = max(1.5, cell * 0.08)
+            let x = (CGFloat(water % n) + 0.5) * cell, y = (CGFloat(water / n) + 0.5) * cell
+            ctx.fill(Path(CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Arcade.cyan.opacity(0.55)))
+        }
         for shot in grid.shots {
             let square = CGRect(x: CGFloat(shot % n) * cell, y: CGFloat(shot / n) * cell, width: cell, height: cell)
             if let ship = grid.shipIndex(at: shot) {
-                // Hundido: llama chica, para que se reconozca qué barco era.
-                let margin = cell * (grid.isSunk(ship) ? 0.27 : 0.06)
-                ctx.draw(fire, in: square.insetBy(dx: margin, dy: margin))
+                // Llama: a este barco todavía le falta. Tachado: ya está destruido.
+                let isSunk = grid.isSunk(ship)
+                let margin = cell * (isSunk ? 0.14 : 0.06)
+                ctx.draw(isSunk ? cross : fire, in: square.insetBy(dx: margin, dy: margin))
             } else {
                 let r = max(3, cell * 0.13)
                 ctx.fill(Path(CGRect(x: square.midX - r, y: square.midY - r, width: r * 2, height: r * 2)), with: .color(Arcade.cyan))
@@ -545,38 +551,6 @@ struct BattleshipSplash: View {
             .onAppear {
                 withAnimation(.easeOut(duration: 0.7)) { grow = true }
             }
-    }
-}
-
-/// Pantalla para pasar el teléfono sin ver el mar del otro.
-struct BattleshipCurtain: View {
-    let player: Player
-    let placing: Bool
-    var onReveal: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color.black
-                .ignoresSafeArea()
-            VStack(spacing: 18) {
-                PlayerAvatar(player: player, size: 84)
-                Text("Pasa el teléfono a")
-                    .font(Arcade.font(17))
-                    .foregroundStyle(Theme.secondaryText)
-                Text(player.name)
-                    .font(Theme.titleFont(36))
-                    .foregroundStyle(player.color)
-                Text(placing ? "Acomoda tu flota sin que el otro mire." : "Es tu turno de disparar.")
-                    .font(Arcade.font(13))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                Button("Soy \(player.name): mostrar", action: onReveal)
-                    .buttonStyle(PrimaryButtonStyle(color: player.color))
-                    .frame(maxWidth: 320)
-                    .padding(.top, 8)
-            }
-            .padding(32)
-        }
     }
 }
 

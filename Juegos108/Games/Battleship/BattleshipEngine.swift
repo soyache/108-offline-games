@@ -170,6 +170,9 @@ struct BattleshipGrid: Equatable, Sendable {
         return water
     }
 
+    /// `false` si ya se disparó ahí o si se sabe que es agua: junto a un barco destruido no puede haber otro.
+    func isWorthFiring(at cell: Int) -> Bool { !shots.contains(cell) && !knownWater.contains(cell) }
+
     var sunkCells: Set<Int> {
         Set(ships.indices.filter(isSunk).flatMap { ships[$0].cells })
     }
