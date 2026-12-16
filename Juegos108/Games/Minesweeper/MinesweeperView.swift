@@ -84,7 +84,7 @@ final class MinesweeperGame {
         let score = max(level.minesweeperBase / 5, level.minesweeperBase - seconds * perSecond)
         Task {
             guard await session.wait(.milliseconds(1500)) else { return }
-            session.finishSolo(score: score)
+            session.finishSolo(score: score, level: level.rawValue)
         }
     }
 
@@ -98,7 +98,7 @@ final class MinesweeperGame {
         let score = board.cells.filter { $0.isRevealed && !$0.isMine }.count
         Task {
             guard await session.wait(.milliseconds(1800)) else { return }
-            session.finishSolo(score: score)
+            session.finishSolo(score: score, level: level?.rawValue)
         }
     }
 }
@@ -135,7 +135,8 @@ struct MinesweeperView: View {
                             ("Tiempo", puzzleClock(game.elapsed(at: context.date))),
                             ("Nivel", game.level?.title ?? ""),
                         ],
-                        message: "Toca para destapar · mantén presionado para poner bandera"
+                        message: "Toca para destapar · mantén presionado para poner bandera",
+                        level: game.level
                     ) {
                         PuzzleActionButton(
                             title: game.flagMode ? "Modo bandera" : "Modo destapar",
@@ -175,7 +176,7 @@ struct MinesweeperBoardView: View {
                         for dc in 0..<dCols {
                             let i = transposed ? board.index(dc, dr) : board.index(dr, dc)
                             let rect = CGRect(x: CGFloat(dc) * cell, y: CGFloat(dr) * cell, width: cell, height: cell)
-                                .insetBy(dx: cell * 0.05, dy: cell * 0.05)
+                                .insetBy(dx: 1, dy: 1)
                             draw(board.cells[i], index: i, in: rect, ctx: ctx, exploded: board.exploded)
                         }
                     }
@@ -194,9 +195,22 @@ struct MinesweeperBoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.linear(duration: 0.14), value: game.banner?.text)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Buscaminas. Quedan \(game.minesLeft) minas por marcar.")
+            .boardAccessibility("Buscaminas. Quedan \(game.minesLeft) minas por marcar.", rows: dRows, columns: dCols) { shown in
+                spoken(board.cells[boardIndex(shown, transposed: transposed, dCols: dCols)])
+            } action: { shown in
+                game.tap(boardIndex(shown, transposed: transposed, dCols: dCols))
+            }
         }
+    }
+
+    private func boardIndex(_ shown: Int, transposed: Bool, dCols: Int) -> Int {
+        let r = shown / dCols, c = shown % dCols
+        return transposed ? game.board.index(c, r) : game.board.index(r, c)
+    }
+
+    private func spoken(_ c: MinesweeperCell) -> String {
+        if c.isRevealed { return c.isMine ? "mina" : (c.count == 0 ? "vacía" : "\(c.count)") }
+        return c.isFlagged ? "bandera" : "tapada"
     }
 
     private func press(cell: CGFloat, transposed: Bool, dRows: Int, dCols: Int) -> some Gesture {
@@ -248,7 +262,10 @@ struct MinesweeperBoardView: View {
             }
         } else {
             ctx.fill(path, with: .color(Arcade.blue))
-            let edge = max(2, rect.width * 0.1)
+            // Relieve de ficha: luz arriba y a la izquierda, sombra abajo y a la derecha.
+            let edge = max(2, (rect.width * 0.12).rounded())
+            ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: edge, height: rect.height)), with: .color(.white.opacity(0.35)))
+            ctx.fill(Path(CGRect(x: rect.maxX - edge, y: rect.minY, width: edge, height: rect.height)), with: .color(Arcade.darkBlue))
             ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: edge)), with: .color(.white.opacity(0.6)))
             ctx.fill(Path(CGRect(x: rect.minX, y: rect.maxY - edge, width: rect.width, height: edge)), with: .color(Arcade.darkBlue))
             if c.isFlagged {
