@@ -23,7 +23,8 @@ struct CatalogView: View {
             }
             .scrollIndicators(.hidden)
             .background(AppBackground())
-            .toolbarVisibility(.hidden, for: .navigationBar)
+            .barraDeSecciones()
+            .conBarraDuo()
             .navigationDestination(for: String.self) { gameID in
                 if let definition = GameRegistry.definition(id: gameID) {
                     MatchSetupView(definition: definition) { session in

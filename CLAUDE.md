@@ -16,6 +16,7 @@ Juegos108/
     Profiles/          Profile, ProfileStore (JSON local), editor, estadísticas, historial
     Session/           GameSession (partida en curso), MatchSetupView (quién vs quién), GameHostView
     Duo/               FoldSupport: pliegue del iPhone Duo (FoldAwareSplit, proxy.foldFrame)
+                       BarraDuo: barra lateral nativa con el Duo plegado (.barraDuo, \.barraLateral)
     Input/             MultiTouchSurface (varios dedos a la vez)
     UI/                Theme, Haptics, PlayerAvatar, DuelHUD
     UI/Efectos/        Impacto (sacudida), Chispas, FxTablero, confeti
@@ -49,7 +50,7 @@ La vista recibe un `GameSession`:
 - Al terminar: `session.finish(winner: i, scores:)`, `session.finishDraw()` o `session.finishSolo(score:)`.
   La app muestra el resultado, cuenta victorias por perfil, guarda historial y ofrece revancha
   (recrea la vista del juego con `.id(round)`).
-- El botón de salir lo pone `GameHostView`: arriba a la izquierda (deja ~44 pt libres ahí) o, con
+- El botón de salir lo pone `GameHostView`: arriba a la izquierda (deja el hueco con `.dejaEspacioSalir()`) o, con
   `closeButton: .midline` en la definición, sobre la línea central (canchas cara a cara a pantalla completa).
 - Guarda el estado de la ronda en un objeto `@Observable` creado en el `init` de la vista raíz del juego
   (`@State private var game`), no en subvistas, para que sobreviva a doblar/desdoblar el teléfono.
@@ -71,6 +72,10 @@ exporta con `xcrun agent skills export`.
 - Pantalla exterior compacta, interior grande; el pliegue es un `ReservedRegion` de tipo `.division`
   (activo solo medio doblado). Usa `FoldAwareSplit { tablero } secondary: { marcador }` para juegos
   por turnos, o `proxy.foldFrame` en juegos a pantalla completa para no poner controles encima.
+- **Barra lateral nativa** (Duo plegado, `Core/Duo/BarraDuo.swift`): los botones de acción del juego van ahí,
+  no encima del tablero. Descríbelos con `AccionBarra` y pásalos con `.barraDuo([...])`; "Salir" ya está puesto.
+  Con `@Environment(\.barraLateral)` sabes si hay barra: si es `true`, no repitas esos botones en la pantalla;
+  si es `false` (abierto u otro iPhone), dibújalos dentro del juego. `PuzzleHUD(actions:)` ya hace las dos cosas.
 - Las cámaras son `.occlusion` (`proxy.occludedFrames`); respeta el safe area en HUD y controles.
 - La app soporta todas las orientaciones y tamaños. Prueba: cerrado, abierto, libro, laptop, tienda.
 - APIs de 27.1 van detrás de `if #available(iOS 27.1, *)`.

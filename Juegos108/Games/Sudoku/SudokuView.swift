@@ -223,14 +223,15 @@ struct SudokuView: View {
                             ("Nivel", game.level?.title ?? ""),
                         ],
                         message: game.isOver ? (game.won ? "¡Sudoku resuelto!" : "Demasiados errores") : nil,
-                        level: game.level
-                    ) {
-                        PuzzleActionButton(title: "Notas", symbol: "pencil", isOn: game.notesMode, tint: Arcade.cyan) {
-                            game.notesMode.toggle()
-                        }
-                        PuzzleActionButton(title: "Borrar", symbol: "delete.left") { game.erase() }
-                        PuzzleActionButton(title: "Pista", symbol: "lightbulb.fill", tint: Theme.accent) { game.hint() }
-                    }
+                        level: game.level,
+                        actions: [
+                            AccionBarra(titulo: "Notas", simbolo: "pencil", color: Arcade.cyan, encendido: game.notesMode) {
+                                game.notesMode.toggle()
+                            },
+                            AccionBarra(titulo: "Borrar", simbolo: "delete.left") { game.erase() },
+                            AccionBarra(titulo: "Pista", simbolo: "lightbulb.fill", color: Theme.accent) { game.hint() },
+                        ]
+                    )
                 }
             }
             .transition(.opacity)

@@ -1,7 +1,17 @@
 import SwiftUI
 
-/// Las tres secciones de la app con su propia botonera: abajo en pantallas altas, a la derecha en anchas.
+extension EnvironmentValues {
+    /// Sección abierta, para que cada pantalla principal ponga los tres botones en la barra lateral del Duo.
+    @Entry var seccionAbierta: Binding<RootView.Section>?
+}
+
+/// Las tres secciones de la app con su propia botonera: abajo en pantallas altas, a la derecha en anchas
+/// y en la barra lateral del sistema con el iPhone Duo plegado.
 struct RootView: View {
+    var body: some View {
+        SeccionesView().detectaBarraDuo()
+    }
+
     enum Section: String, CaseIterable, Identifiable {
         case games = "Juegos", players = "Perfil", history = "Tabla"
         var id: String { rawValue }
@@ -12,14 +22,45 @@ struct RootView: View {
             case .history: "Historial"
             }
         }
+        var simbolo: String {
+            switch self {
+            case .games: "square.grid.2x2.fill"
+            case .players: "person.fill"
+            case .history: "trophy.fill"
+            }
+        }
     }
+}
+
+private struct BarraDeSecciones: ViewModifier {
+    @Environment(\.seccionAbierta) private var seccion
+
+    func body(content: Content) -> some View {
+        content.barraDuo(RootView.Section.allCases.map { item in
+            AccionBarra(
+                titulo: item.accessibilityName, simbolo: item.simbolo, corto: item.rawValue,
+                color: Arcade.cyan, encendido: seccion?.wrappedValue == item
+            ) { seccion?.wrappedValue = item }
+        }, lugar: .topBarLeading)
+    }
+}
+
+extension View {
+    /// Juegos, Perfil y Tabla en la barra lateral. Va en la primera pantalla de cada sección.
+    func barraDeSecciones() -> some View { modifier(BarraDeSecciones()) }
+}
+
+private struct SeccionesView: View {
+    typealias Section = RootView.Section
+    @Environment(\.barraLateral) private var barraLateral
 
     @State private var section: Section = .games
     @State private var catalogPath: [String] = []
     @State private var profilePath: [UUID] = []
 
     private var showsNav: Bool {
-        switch section {
+        guard !barraLateral else { return false }
+        return switch section {
         case .games: catalogPath.isEmpty
         case .players: profilePath.isEmpty
         case .history: true
@@ -44,6 +85,7 @@ struct RootView: View {
                 }
             }
         }
+        .environment(\.seccionAbierta, $section)
         .background(Color.black.ignoresSafeArea())
         .scanlines()
         #if DEBUG

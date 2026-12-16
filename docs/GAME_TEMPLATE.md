@@ -84,7 +84,7 @@ struct MiJuegoView: View {
             Color.clear
         } secondary: {
             DuelHUD(session: session, activeIndex: game.isOver ? nil : game.current, message: "Turno de …")
-                .padding(.top, 44)
+                .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

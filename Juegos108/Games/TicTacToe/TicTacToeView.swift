@@ -94,7 +94,7 @@ struct TicTacToeView: View {
                 detail: { game.mark(for: $0) },
                 message: message
             )
-            .padding(.top, 44)
+            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

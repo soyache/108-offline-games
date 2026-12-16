@@ -8,30 +8,17 @@ struct GameHostView: View {
     @State private var confirmExit = false
 
     var body: some View {
-        ZStack {
-            AppBackground()
-
-            session.definition.makeView(session)
-                .id(session.round)
-                .recibeImpactos()
-                .transition(.opacity)
-
+        // El `NavigationStack` está por la barra lateral del iPhone Duo plegado; en lo demás no se ve.
+        NavigationStack {
+            MesaDeJuego(session: session) { confirmExit = true }
+                .conBarraDuo()
+        }
+        .overlay {
             if let outcome = session.outcome {
                 ResultOverlay(session: session, outcome: outcome, onRematch: {
                     withAnimation(.linear(duration: 0.14)) { session.rematch() }
                 }, onExit: exit)
                 .transition(.opacity)
-                .zIndex(10)
-            }
-        }
-        .overlay {
-            if session.isPlaying {
-                GeometryReader { proxy in
-                    closeButton
-                        .position(Self.closeButtonPosition(
-                            session.definition.closeButton, in: proxy.size, fold: proxy.foldFrame
-                        ))
-                }
             }
         }
         .onChange(of: confirmExit || scenePhase == .background) { _, paused in
@@ -50,24 +37,6 @@ struct GameHostView: View {
     private func exit() {
         session.abandon()
         dismiss()
-    }
-
-    private var closeButton: some View {
-        Button {
-            Haptics.tap()
-            Sonido.play(.toque)
-            confirmExit = true
-        } label: {
-            Text("X")
-                .font(Arcade.font(20))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .arcadeFrame(.white)
-                .padding(4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Salir de la partida")
     }
 
     /// Centro del botón de salir. Con el teléfono medio doblado se aparta del pliegue.
@@ -91,6 +60,55 @@ struct GameHostView: View {
             }
         }
         return center
+    }
+}
+
+/// El juego y su botón de salir, que con el Duo plegado pasa a la barra lateral.
+private struct MesaDeJuego: View {
+    let session: GameSession
+    let onExit: () -> Void
+    @Environment(\.barraLateral) private var barraLateral
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+
+            session.definition.makeView(session)
+                .id(session.round)
+                .recibeImpactos()
+                .transition(.opacity)
+        }
+        .overlay {
+            if session.isPlaying, !barraLateral {
+                GeometryReader { proxy in
+                    closeButton
+                        .position(GameHostView.closeButtonPosition(
+                            session.definition.closeButton, in: proxy.size, fold: proxy.foldFrame
+                        ))
+                }
+            }
+        }
+        // La barra lateral viene con un margen arriba que la pantalla plegada no necesita.
+        .ignoresSafeArea(.container, edges: barraLateral ? .top : [])
+        .barraDuo([AccionBarra(titulo: "Salir de la partida", simbolo: "xmark", corto: "Salir", accion: onExit)], lugar: .topBarLeading)
+    }
+
+    private var closeButton: some View {
+        Button {
+            Haptics.tap()
+            Sonido.play(.toque)
+            onExit()
+        } label: {
+            Text("X")
+                .font(Arcade.font(20))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .arcadeFrame(.white)
+                .padding(4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Salir de la partida")
     }
 }
 

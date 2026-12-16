@@ -3,7 +3,7 @@ import SwiftUI
 /// Dibujo de píxeles escrito con letras: una cadena por fila, una letra por píxel.
 ///
 /// `.` transparente · `W` blanco · `R` rojo · `Y` amarillo · `B` azul · `C` cian · `G` verde ·
-/// `O` naranja · `M` magenta · `A` gris · `K` negro · `P` el color `tint` (por ejemplo el del jugador).
+/// `O` naranja · `M` magenta · `A` gris · `K` negro · `D` rojo oscuro · `S` gris oscuro · `P` el color `tint` (por ejemplo el del jugador).
 struct PixelSprite: View {
     let rows: [String]
     var tint: Color = .white
@@ -28,6 +28,7 @@ enum PixelSpriteCache {
     private static let palette: [Character: UInt32] = [
         "W": 0xFFFFFF, "R": 0xFF2E4D, "Y": 0xFFE100, "B": 0x2038FF, "C": 0x22E0FF,
         "G": 0x00C853, "O": 0xFF9D00, "M": 0xFF3DD8, "A": 0x8A8FA8, "K": 0x000000,
+        "D": 0x7A0018, "S": 0x33364A,
     ]
 
     static func image(rows: [String], tint: Color) -> UIImage {

@@ -92,6 +92,34 @@ struct TicTacToeTests {
 }
 
 struct DartsTests {
+    @Test func laBarraVaYVieneSinSalirse() {
+        let tope = DartsPunteria.tope, pasada = Double(tope * 2 / DartsPunteria.velocidad)
+        #expect(abs(DartsPunteria.posicion(tras: 0) + tope) < 0.001)
+        #expect(abs(DartsPunteria.posicion(tras: pasada / 2)) < 0.001)
+        #expect(abs(DartsPunteria.posicion(tras: pasada) - tope) < 0.001)
+        #expect(abs(DartsPunteria.posicion(tras: pasada * 2) + tope) < 0.001)
+        for i in 0..<500 { #expect(abs(DartsPunteria.posicion(tras: Double(i) * 0.037)) <= tope + 0.001) }
+    }
+
+    @MainActor
+    @Test func dosToquesLanzanUnDardo() throws {
+        let store = ProfileStore.preview()
+        let players = [store.resolve(.profile(store.profiles[0].id)), store.resolve(.profile(store.profiles[1].id))]
+        let game = DartsGame(session: GameSession(definition: DartsModule.definition, players: players, store: nil))
+        game.start()
+        let media = Double(DartsPunteria.tope / DartsPunteria.velocidad)
+        // Barras a la mitad del recorrido: los dos toques caen al centro.
+        let primero = try #require(game.punteria).desde.addingTimeInterval(media)
+        game.tap(at: primero)
+        #expect(game.turnDarts.isEmpty)
+        game.tap(at: primero.addingTimeInterval(0.05)) // rebote del dedo: no cuenta
+        #expect(game.turnDarts.isEmpty)
+        game.tap(at: primero.addingTimeInterval(media))
+        let dardo = try #require(game.turnDarts.first)
+        #expect(hypot(dardo.position.x, dardo.position.y) < 0.1)
+        #expect(game.punteria != nil) // ya corre la barra del segundo dardo
+    }
+
     @Test func scoresRings() {
         #expect(DartsBoard.score(at: .zero).points == 50)
         #expect(DartsBoard.score(at: CGPoint(x: 0, y: -0.07)).points == 25)

@@ -123,14 +123,16 @@ struct ArcadeLabel: View {
 }
 
 /// Barra superior propia: título, volver y botones a la derecha.
-struct ArcadeHeader<Trailing: View>: View {
+/// Con el iPhone Duo plegado los botones pasan a la barra lateral y aquí queda solo el título.
+struct ArcadeHeader: View {
     let title: String
+    var acciones: [AccionBarra] = []
     var onBack: (() -> Void)?
-    @ViewBuilder var trailing: Trailing
+    @Environment(\.barraLateral) private var barraLateral
 
     var body: some View {
         HStack(spacing: 14) {
-            if let onBack {
+            if let onBack, !barraLateral {
                 ArcadeIconButton(symbol: "chevron.left", name: "Volver", action: onBack)
             }
             ArcadeTitle(title, size: 33)
@@ -138,16 +140,17 @@ struct ArcadeHeader<Trailing: View>: View {
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            trailing
+            if !barraLateral {
+                ForEach(Array(acciones.enumerated()), id: \.offset) { _, accion in
+                    ArcadeIconButton(symbol: accion.simbolo, name: accion.titulo, color: accion.color, action: accion.accion)
+                }
+            }
         }
+        .frame(minHeight: 44)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-    }
-}
-
-extension ArcadeHeader where Trailing == EmptyView {
-    init(title: String, onBack: (() -> Void)? = nil) {
-        self.init(title: title, onBack: onBack) { EmptyView() }
+        .barraDuo(onBack.map { [AccionBarra(titulo: "Volver", simbolo: "chevron.left", accion: $0)] } ?? [], lugar: .topBarLeading)
+        .barraDuo(acciones)
     }
 }
 

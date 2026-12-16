@@ -122,7 +122,7 @@ struct ReversiView: View {
                 caption: { _ in "fichas" },
                 message: message
             )
-            .padding(.top, 44)
+            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

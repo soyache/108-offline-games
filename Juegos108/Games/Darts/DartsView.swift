@@ -8,6 +8,30 @@ struct PlacedDart: Identifiable, Equatable {
     let hit: DartsBoard.Hit
 }
 
+/// Puntería con dos barras: primero la altura, luego el lado. Cada una va y viene sin parar.
+enum DartsPunteria: Equatable {
+    case altura(desde: Date)
+    case lado(altura: CGFloat, desde: Date)
+
+    /// Hasta dónde llega la barra (un poco más allá del borde: también se puede fallar).
+    static let tope: CGFloat = 1.1
+    /// Velocidad en radios de la diana por segundo.
+    static let velocidad: CGFloat = 1.6
+
+    /// Posición de la barra tras `t` segundos: de -tope a tope y de regreso, a velocidad constante.
+    static func posicion(tras t: TimeInterval) -> CGFloat {
+        let largo = tope * 2
+        let d = (CGFloat(max(0, t)) * velocidad).truncatingRemainder(dividingBy: largo * 2)
+        return d <= largo ? d - tope : largo * 2 - d - tope
+    }
+
+    var desde: Date {
+        switch self {
+        case .altura(let desde), .lado(_, let desde): desde
+        }
+    }
+}
+
 /// Estado de una ronda de Dardos 301.
 @MainActor
 @Observable
@@ -15,8 +39,7 @@ final class DartsGame {
     nonisolated static let startScore = 301
     nonisolated static let maxRounds = 10
     static let dartsPerTurn = 3
-    /// Amplitud del pulso (en radios normalizados) y dispersión del tiro humano.
-    static let sway: CGFloat = 0.03
+    /// Dispersión del tiro humano (en radios normalizados): la dificultad está en las barras.
     static let humanSpread: CGFloat = 0.012
 
     let session: GameSession
@@ -27,8 +50,10 @@ final class DartsGame {
     private(set) var message = ""
     private(set) var busy = false
     private(set) var isOver = false
-    /// Mira del bot (para animarla); la del humano la maneja la vista.
+    /// Mira del bot (para animarla).
     private(set) var botAim: CGPoint?
+    /// Barras del humano; `nil` si no le toca lanzar.
+    private(set) var punteria: DartsPunteria?
     private var turnStart: Int
     private let firstPlayer: Int
 
@@ -46,20 +71,36 @@ final class DartsGame {
 
     func start() {
         message = "Turno de \(currentPlayer.name)"
+        nextThrow()
+    }
+
+    /// Arranca las barras si lanza una persona (tras `pausa` segundos), o la jugada del bot.
+    private func nextThrow(pausa: TimeInterval = 0) {
+        punteria = canHumanThrow ? .altura(desde: .now.addingTimeInterval(pausa)) : nil
         runBotIfNeeded()
     }
 
-    /// Movimiento de la mira humana en el tiempo `t`.
-    static func swayOffset(at t: TimeInterval) -> CGPoint {
-        CGPoint(
-            x: sway * CGFloat(sin(t * 1.7) * 0.7 + sin(t * 4.1) * 0.3),
-            y: sway * CGFloat(cos(t * 1.3) * 0.7 + sin(t * 3.7) * 0.3)
-        )
+    /// Dónde va la barra que se mueve. El reloj se detiene con la partida en pausa.
+    func barra(at date: Date) -> CGFloat {
+        guard let punteria else { return 0 }
+        return DartsPunteria.posicion(tras: session.activeTime(from: punteria.desde, to: date))
     }
 
-    func humanThrow(at aim: CGPoint) {
-        guard canHumanThrow else { return }
-        land(DartsAI.scatter(aim, sigma: Self.humanSpread))
+    /// Un toque: fija la altura o, si ya está fija, fija el lado y lanza.
+    func tap(at date: Date = .now) {
+        guard canHumanThrow, session.isRunning, let punteria else { return }
+        // Un toque doble sin querer no debe lanzar el dardo.
+        guard session.activeTime(from: punteria.desde, to: date) > 0.12 else { return }
+        let valor = barra(at: date)
+        switch punteria {
+        case .altura:
+            Haptics.selection()
+            Sonido.play(.seleccion)
+            self.punteria = .lado(altura: valor, desde: date)
+        case .lado(let altura, _):
+            self.punteria = nil
+            land(DartsAI.scatter(CGPoint(x: valor, y: altura), sigma: Self.humanSpread))
+        }
     }
 
     private func land(_ point: CGPoint) {
@@ -101,7 +142,7 @@ final class DartsGame {
             if turnDarts.count >= Self.dartsPerTurn {
                 endTurn()
             } else {
-                runBotIfNeeded()
+                nextThrow(pausa: 0.5) // deja ver dónde cayó el dardo
             }
         }
     }
@@ -124,7 +165,7 @@ final class DartsGame {
             turnStart = remaining[current]
             message = "Turno de \(currentPlayer.name)"
             busy = false
-            runBotIfNeeded()
+            nextThrow()
         }
     }
 
@@ -156,7 +197,7 @@ final class DartsGame {
             guard !isOver, current == me else { return }
             botAim = nil
             busy = false
-            // `land` vuelve a llamar a runBotIfNeeded para el siguiente dardo.
+            // `land` vuelve a llamar a nextThrow para el siguiente dardo.
             withAnimation(.linear(duration: 0.14)) {
                 land(DartsAI.scatter(target, sigma: DartsAI.spread(difficulty)))
             }
@@ -187,28 +228,38 @@ struct DartsView: View {
                         ? "Ronda \(game.round)/\(DartsGame.maxRounds) · dardo \(min(game.dartNumber, DartsGame.dartsPerTurn))/\(DartsGame.dartsPerTurn)"
                         : "Ronda \(game.round)/\(DartsGame.maxRounds)"
                 },
-                message: game.message
+                message: message
             )
-            .padding(.top, 44)
+            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }
+
+    private var message: String {
+        switch game.punteria {
+        case .altura: "¡Toca para la altura!"
+        case .lado: "¡Toca para lanzar!"
+        case nil: game.message
+        }
+    }
 }
 
-/// Diana dibujada + mira + dardos.
+/// Diana dibujada + barras para apuntar + dardos.
 struct DartboardView: View {
     let game: DartsGame
-    @State private var fingerAim: CGPoint? // normalizado, sin pulso
-    @State private var aimStart = Date()
+    /// El toque cuenta al bajar el dedo, no al levantarlo: aquí importa el momento justo.
+    @State private var didTap = false
+    @GestureState private var isPressed = false
 
+    private static let barWidth: CGFloat = 20
 
     var body: some View {
         GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
+            let room = Self.barWidth + 6
+            let side = max(0, min(proxy.size.width, proxy.size.height) - room)
             let radius = side / 2 / 1.3
-            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-            // La mira aparece por encima del dedo para que no la tape; menos en una diana chica.
-            let fingerOffset = min(70, side * 0.15)
+            // Diana y barras centradas como un solo bloque: una barra a la izquierda, otra abajo.
+            let center = CGPoint(x: (proxy.size.width + room) / 2, y: (proxy.size.height - room) / 2)
 
             ZStack {
                 Canvas { ctx, _ in
@@ -239,53 +290,84 @@ struct DartboardView: View {
                         .position(screen(botAim, center, radius))
                 }
 
-                if fingerAim != nil {
-                    TimelineView(.animation) { timeline in
-                        let p = currentAim(at: timeline.date) ?? .zero
-                        Reticle(color: game.currentPlayer.color)
-                            .position(screen(p, center, radius))
+                TimelineView(.animation(paused: game.punteria == nil || !game.session.isRunning)) { timeline in
+                    Canvas { ctx, _ in
+                        drawBars(ctx, center: center, radius: radius, moving: game.barra(at: timeline.date))
                     }
                 }
+                .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard game.canHumanThrow else { return }
-                        if fingerAim == nil {
-                            aimStart = .now
-                            Haptics.selection()
-                            Sonido.play(.seleccion)
-                        }
-                        let raised = CGPoint(x: value.location.x, y: value.location.y - fingerOffset)
-                        fingerAim = normalized(raised, center, radius)
+                    .updating($isPressed) { _, pressed, _ in pressed = true }
+                    .onChanged { _ in
+                        guard !didTap else { return }
+                        didTap = true
+                        throwOrAim()
                     }
-                    .onEnded { _ in
-                        defer { fingerAim = nil }
-                        guard game.canHumanThrow, let aim = currentAim(at: .now) else { return }
-                        withAnimation(.linear(duration: 0.14)) {
-                            game.humanThrow(at: aim)
-                        }
-                    }
+                    .onEnded { _ in didTap = false }
             )
+            // Si el sistema cancela el toque, `onEnded` no llega: esto deja lista la diana igual.
+            .onChange(of: isPressed) { _, pressed in
+                if !pressed { didTap = false }
+            }
             .animation(.linear(duration: 0.14), value: game.turnDarts)
         }
         .accessibilityElement()
-        .accessibilityLabel("Diana. Mantén el dedo para apuntar y suelta para lanzar.")
+        .accessibilityLabel("Diana. El primer toque fija la altura y el segundo lanza el dardo.")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { throwOrAim() }
     }
 
-    private func currentAim(at date: Date) -> CGPoint? {
-        guard let fingerAim else { return nil }
-        let sway = DartsGame.swayOffset(at: date.timeIntervalSince(aimStart))
-        return CGPoint(x: fingerAim.x + sway.x, y: fingerAim.y + sway.y)
+    private func throwOrAim() {
+        withAnimation(.linear(duration: 0.14)) { game.tap() }
+    }
+
+    /// Las dos barras con su marca y, sobre la diana, la línea que le corresponde a cada una.
+    private func drawBars(_ ctx: GraphicsContext, center c: CGPoint, radius r: CGFloat, moving: CGFloat) {
+        let color = game.currentPlayer.color
+        let reach = DartsPunteria.tope * r
+        let edge = r * 1.3 + 6
+        let w = Self.barWidth
+        let vertical = CGRect(x: c.x - edge - w, y: c.y - reach - 6, width: w, height: reach * 2 + 12)
+        let horizontal = CGRect(x: c.x - reach - 6, y: c.y + edge, width: reach * 2 + 12, height: w)
+        var height: CGFloat?, across: CGFloat?
+        var isAimingAcross = false
+        switch game.punteria {
+        case .altura: height = moving
+        case .lado(let fixed, _): height = fixed; across = moving; isAimingAcross = true
+        case nil: break
+        }
+
+        for (bar, isLive) in [(vertical, height != nil && !isAimingAcross), (horizontal, isAimingAcross)] {
+            ctx.fill(Path(bar), with: .color(.black))
+            // Al centro de cada barra está el centro de la diana.
+            ctx.fill(Path(CGRect(x: bar.midX - 3, y: bar.midY - 3, width: 6, height: 6)), with: .color(Arcade.green))
+            ctx.stroke(Path(bar.insetBy(dx: 1.5, dy: 1.5)), with: .color(isLive ? color : Arcade.darkGray), lineWidth: 3)
+        }
+        if let height {
+            let y = c.y + height * r
+            let tint = isAimingAcross ? color : Arcade.yellow
+            line(ctx, CGRect(x: c.x - r * 1.27, y: y - 2, width: r * 2.54, height: 4), tint)
+            line(ctx, CGRect(x: vertical.minX, y: y - 4, width: w, height: 8), tint)
+        }
+        if let height, let across {
+            let x = c.x + across * r
+            line(ctx, CGRect(x: x - 2, y: c.y - r * 1.27, width: 4, height: r * 2.54), Arcade.yellow)
+            line(ctx, CGRect(x: x - 4, y: horizontal.minY, width: 8, height: w), Arcade.yellow)
+            line(ctx, CGRect(x: x - 6, y: c.y + height * r - 6, width: 12, height: 12), .white)
+        }
+    }
+
+    /// Bloque de color con orilla negra, para que se lea sobre cualquier parte de la diana.
+    private func line(_ ctx: GraphicsContext, _ rect: CGRect, _ color: Color) {
+        ctx.fill(Path(rect.insetBy(dx: -2, dy: -2)), with: .color(.black))
+        ctx.fill(Path(rect), with: .color(color))
     }
 
     private func screen(_ p: CGPoint, _ c: CGPoint, _ r: CGFloat) -> CGPoint {
         CGPoint(x: c.x + p.x * r, y: c.y + p.y * r)
-    }
-
-    private func normalized(_ p: CGPoint, _ c: CGPoint, _ r: CGFloat) -> CGPoint {
-        CGPoint(x: (p.x - c.x) / r, y: (p.y - c.y) / r)
     }
 }
 

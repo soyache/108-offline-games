@@ -223,17 +223,9 @@ struct KlondikeView: View {
                             ("Tiempo", puzzleClock(game.elapsed(at: context.date))),
                             ("Jugadas", "\(game.board.moves)"),
                         ],
-                        level: game.level
-                    ) {
-                        if game.level?.klondikeUndo ?? true {
-                            PuzzleActionButton(title: "Deshacer", symbol: "arrow.uturn.backward", isEnabled: game.canUndo) {
-                                withAnimation(.linear(duration: 0.14)) { game.undo() }
-                            }
-                        }
-                        PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
-                            confirmEnd = true
-                        }
-                    }
+                        level: game.level,
+                        actions: actions
+                    )
                 }
             }
             .transition(.opacity)
@@ -242,6 +234,16 @@ struct KlondikeView: View {
                 message: "Se guarda tu puntaje de ahora.", confirm: "Terminar", cancel: "Seguir jugando"
             ) { game.finishNow() }
         }
+    }
+
+    private var actions: [AccionBarra] {
+        var list = [AccionBarra(titulo: "Terminar", simbolo: "flag.checkered", habilitado: !game.isOver) { confirmEnd = true }]
+        if game.level?.klondikeUndo ?? true {
+            list.insert(AccionBarra(titulo: "Deshacer", simbolo: "arrow.uturn.backward", habilitado: game.canUndo) {
+                withAnimation(.linear(duration: 0.14)) { game.undo() }
+            }, at: 0)
+        }
+        return list
     }
 }
 

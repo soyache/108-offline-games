@@ -47,26 +47,28 @@ func puzzleClock(_ seconds: Int) -> String {
 }
 
 /// Marcador de los puzzles: jugador, estadísticas en "chips" y botones de acción.
-struct PuzzleHUD<Actions: View>: View {
+struct PuzzleHUD: View {
     let session: GameSession
     let stats: [(label: String, value: String)]
     let message: String?
     let level: PuzzleLevel?
-    let actions: Actions
+    /// Con el iPhone Duo plegado van en la barra lateral.
+    let actions: [AccionBarra]
     @Environment(ProfileStore.self) private var store: ProfileStore?
+    @Environment(\.barraLateral) private var barraLateral
 
     init(
         session: GameSession,
         stats: [(label: String, value: String)],
         message: String? = nil,
         level: PuzzleLevel? = nil,
-        @ViewBuilder actions: () -> Actions
+        actions: [AccionBarra] = []
     ) {
         self.session = session
         self.stats = stats
         self.message = message
         self.level = level
-        self.actions = actions()
+        self.actions = actions
     }
 
     var body: some View {
@@ -75,8 +77,15 @@ struct PuzzleHUD<Actions: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
             content(compact: true)
         }
-        .padding(.top, 44)
+        .dejaEspacioSalir()
         .padding(.horizontal, 12)
+        .barraDuo(actions)
+    }
+
+    private var actionButtons: some View {
+        ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+            PuzzleActionButton(action: action)
+        }
     }
 
     private func content(compact: Bool) -> some View {
@@ -120,10 +129,12 @@ struct PuzzleHUD<Actions: View>: View {
                     .multilineTextAlignment(.center)
                     .transition(.opacity)
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { actions }
-                    .frame(idealWidth: 260, maxWidth: .infinity)
-                VStack(spacing: 8) { actions }
+            if !barraLateral, !actions.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { actionButtons }
+                        .frame(idealWidth: 260, maxWidth: .infinity)
+                    VStack(spacing: 8) { actionButtons }
+                }
             }
         }
         .frame(maxWidth: 600)
@@ -163,33 +174,28 @@ struct PuzzleHUD<Actions: View>: View {
 
 /// Botón pequeño redondeado para las acciones del HUD (Deshacer, Bandera, Terminar…).
 struct PuzzleActionButton: View {
-    let title: String
-    let symbol: String
-    var isOn = false
-    var tint: Color = .white
-    var isEnabled = true
-    let action: () -> Void
+    let action: AccionBarra
 
     var body: some View {
         Button {
             Haptics.tap()
             Sonido.play(.toque)
-            action()
+            action.accion()
         } label: {
-            ArcadeLabel(title, systemImage: symbol)
+            ArcadeLabel(action.titulo, systemImage: action.simbolo)
                 .font(Arcade.font(13))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .foregroundStyle(isOn ? .black : tint)
+                .foregroundStyle(action.encendido ? .black : action.color)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
-                .arcadeFrame(tint, fill: isOn ? tint : .black)
+                .arcadeFrame(action.color, fill: action.encendido ? action.color : .black)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
+        .disabled(!action.habilitado)
+        .opacity(action.habilitado ? 1 : 0.4)
     }
 }
 

@@ -43,7 +43,8 @@ struct SoloArcadeLayoutPlan: Equatable {
     static func stripHeight(width: CGFloat) -> CGFloat { width >= 600 ? roomyStripHeight : hudStripHeight }
 
     /// `aspect` es ancho / alto de la cancha: en pantalla ancha, lo que la cancha no usa es para los controles.
-    init(size: CGSize, fold: CGRect?, aspect: CGFloat? = nil) {
+    /// `salir`: espacio para el botón de salir (casi nada si está en la barra lateral del Duo).
+    init(size: CGSize, fold: CGRect?, aspect: CGFloat? = nil, salir: CGFloat = Self.exitButtonSpace) {
         let r = CGRect(origin: .zero, size: size)
         guard size.width > 0, size.height > 0 else { return }
         let gap: CGFloat = 10
@@ -53,12 +54,12 @@ struct SoloArcadeLayoutPlan: Equatable {
             if fold.isVerticalFold {
                 let left = CGRect(x: 0, y: 0, width: max(0, fold.minX), height: size.height)
                 let right = CGRect(x: fold.maxX, y: 0, width: max(0, size.width - fold.maxX), height: size.height)
-                column(in: left.insetBy(dx: gap, dy: 0))
+                column(in: left.insetBy(dx: gap, dy: 0), salir: salir)
                 field = right.insetBy(dx: gap, dy: gap)
             } else {
                 let top = CGRect(x: 0, y: 0, width: size.width, height: max(0, fold.minY))
                 let bottom = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY))
-                hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: strip)
+                hud = CGRect(x: salir, y: 0, width: max(0, size.width - salir - gap), height: strip)
                 field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, top.maxY - hud.maxY - 4 - gap))
                 controls = bottom.insetBy(dx: gap * 1.5, dy: gap)
             }
@@ -66,22 +67,22 @@ struct SoloArcadeLayoutPlan: Equatable {
         }
 
         if size.height >= size.width * 1.1 {
-            hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: strip)
+            hud = CGRect(x: salir, y: 0, width: max(0, size.width - salir - gap), height: strip)
             let controlsHeight = min(max(size.height * 0.25, 150), 250)
             controls = CGRect(x: gap, y: size.height - controlsHeight, width: size.width - gap * 2, height: controlsHeight - gap)
             field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, controls.minY - hud.maxY - 4 - gap))
         } else {
             let spare = aspect.map { size.width - gap * 3 - size.height * $0 } ?? size.width * 0.3
             let columnWidth = min(max(spare, size.width * 0.3, 180), 320)
-            column(in: CGRect(x: gap, y: 0, width: columnWidth, height: size.height))
+            column(in: CGRect(x: gap, y: 0, width: columnWidth, height: size.height), salir: salir)
             field = CGRect(x: columnWidth + gap * 2, y: gap, width: max(0, size.width - columnWidth - gap * 3), height: size.height - gap * 2)
         }
     }
 
     /// Columna lateral: marcador arriba (debajo del botón de salir) y controles abajo.
-    private mutating func column(in rect: CGRect) {
+    private mutating func column(in rect: CGRect, salir: CGFloat) {
         hudVertical = true
-        let top = rect.minY + Self.exitButtonSpace
+        let top = rect.minY + salir
         let hudHeight = min(max(rect.height * 0.36, 150), 260)
         hud = CGRect(x: rect.minX, y: top, width: rect.width, height: min(hudHeight, max(0, rect.height - top)))
         let controlsTop = hud.maxY + 8
@@ -115,12 +116,14 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
     @State private var swipeAnchor: CGPoint?
     @State private var didSwipe = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.barraLateral) private var barraLateral
 
     private var running: Bool { session.isRunning && !paused }
 
     var body: some View {
         GeometryReader { proxy in
-            let plan = SoloArcadeLayoutPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height))
+            let plan = SoloArcadeLayoutPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height),
+                                            salir: barraLateral ? 10 : SoloArcadeLayoutPlan.exitButtonSpace)
             ZStack(alignment: .topLeading) {
                 field
                     .frame(width: plan.field.width, height: plan.field.height)
@@ -138,6 +141,11 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
             }
             .animation(.linear(duration: 0.14), value: plan)
         }
+        .barraDuo([
+            AccionBarra(titulo: paused ? "Seguir" : "Pausa", simbolo: paused ? "play.fill" : "pause.fill", encendido: paused) {
+                paused.toggle()
+            },
+        ])
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { paused = true }
         }
@@ -310,6 +318,7 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     }
 
     @State private var roomy = false
+    @Environment(\.barraLateral) private var barraLateral
 
     @ViewBuilder private var content: some View {
             if vertical {
@@ -436,7 +445,12 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
         .arcadeFrame(Arcade.darkGray, lineWidth: 2)
     }
 
-    private var pauseButton: some View {
+    /// Con el Duo plegado la pausa está en la barra lateral.
+    @ViewBuilder private var pauseButton: some View {
+        if !barraLateral { botonPausa }
+    }
+
+    private var botonPausa: some View {
         Button {
             Haptics.tap()
             Sonido.play(.toque, notas: paused ? 4 : -4)

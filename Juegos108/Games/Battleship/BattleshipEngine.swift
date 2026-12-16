@@ -49,6 +49,52 @@ struct BattleshipGrid: Equatable, Sendable {
         return BattleshipGrid(ships: ships)
     }
 
+    /// Flota en formación, para que cada quien la acomode a su gusto.
+    static func formation() -> BattleshipGrid {
+        let starts = [12, 33, 51, 55, 74]
+        return BattleshipGrid(ships: zip(fleet, starts).map { length, start in
+            BattleshipShip(length: length, cells: (0..<length).map { start + $0 })
+        })
+    }
+
+    // MARK: Acomodar la flota
+
+    /// `true` si el barco `index` cabe en esas casillas sin tocar a otro (ni en diagonal).
+    func fits(_ index: Int, at cells: [Int]) -> Bool {
+        let others = Set(ships.indices.filter { $0 != index }.flatMap { ships[$0].cells })
+        return cells.allSatisfy { Self.neighborhood(of: $0).allSatisfy { !others.contains($0) } }
+    }
+
+    /// Casillas del barco corrido `rows` y `columns`, sin salirse del mar.
+    func shifted(_ index: Int, rows: Int, columns: Int) -> [Int] {
+        let ship = ships[index], first = ship.cells[0]
+        let maxRow = Self.size - (ship.isHorizontal ? 1 : ship.length)
+        let maxColumn = Self.size - (ship.isHorizontal ? ship.length : 1)
+        let r = min(max(first / Self.size + rows, 0), maxRow)
+        let c = min(max(first % Self.size + columns, 0), maxColumn)
+        return Self.placement(start: r * Self.size + c, length: ship.length, horizontal: ship.isHorizontal) ?? ship.cells
+    }
+
+    /// Casillas del barco girado sobre `pivot`, recorrido lo justo para no salirse del mar.
+    func rotated(_ index: Int, around pivot: Int) -> [Int] {
+        let ship = ships[index]
+        let offset = ship.cells.firstIndex(of: pivot) ?? 0
+        let pivot = ship.cells[offset]
+        let horizontal = !ship.isHorizontal
+        let limit = Self.size - ship.length
+        let r = horizontal ? pivot / Self.size : min(max(pivot / Self.size - offset, 0), limit)
+        let c = horizontal ? min(max(pivot % Self.size - offset, 0), limit) : pivot % Self.size
+        return Self.placement(start: r * Self.size + c, length: ship.length, horizontal: horizontal) ?? ship.cells
+    }
+
+    /// Deja el barco en esas casillas, aunque toque a otro: se corrige antes de empezar.
+    mutating func place(_ index: Int, at cells: [Int]) {
+        ships[index] = BattleshipShip(length: ships[index].length, cells: cells)
+    }
+
+    /// Barcos que se tocan o se enciman. Con alguno no se puede empezar.
+    var crowded: Set<Int> { Set(ships.indices.filter { !fits($0, at: ships[$0].cells) }) }
+
     static func random() -> BattleshipGrid {
         var rng = SystemRandomNumberGenerator()
         return random(using: &rng)

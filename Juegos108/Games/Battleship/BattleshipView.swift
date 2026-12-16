@@ -26,7 +26,8 @@ final class BattleshipGame {
 
     init(session: GameSession) {
         self.session = session
-        self.grids = session.players.map { _ in BattleshipGrid.random() }
+        // Cada persona acomoda su flota; la de la computadora va al azar.
+        self.grids = session.players.map { $0.isHuman ? .formation() : .random() }
         let first = session.startingPlayerIndex
         self.current = first
         let order = [first, 1 - first]
@@ -54,15 +55,37 @@ final class BattleshipGame {
 
     // MARK: Colocación
 
-    func shuffle() {
+    /// Los barcos que se tocan se marcan en rojo y no dejan empezar.
+    var canConfirm: Bool {
+        guard case .placing(let p) = phase else { return false }
+        return grids[p].crowded.isEmpty
+    }
+
+    func move(_ ship: Int, to cells: [Int]) {
+        guard case .placing(let p) = phase, cells != grids[p].ships[ship].cells else { return }
+        grids[p].place(ship, at: cells)
+        land(ship, in: p)
+    }
+
+    /// Gira el barco sobre la casilla que tocaron.
+    func rotate(_ ship: Int, around cell: Int) {
         guard case .placing(let p) = phase else { return }
-        grids[p] = BattleshipGrid.random()
-        Haptics.selection()
-        Sonido.racha(.voltear, veces: 3)
+        grids[p].place(ship, at: grids[p].rotated(ship, around: cell))
+        land(ship, in: p)
+    }
+
+    private func land(_ ship: Int, in p: Int) {
+        if !grids[p].crowded.contains(ship) {
+            Haptics.hit()
+            Sonido.play(.ficha)
+        } else {
+            Haptics.error()
+            Sonido.play(.error)
+        }
     }
 
     func confirmPlacement() {
-        guard case .placing = phase else { return }
+        guard canConfirm else { return }
         Haptics.hit()
         Sonido.play(.ficha)
         if let next = pendingPlacement.first {
@@ -185,7 +208,7 @@ struct BattleshipView: View {
                     caption: { _ in "barcos a flote" },
                     message: message
                 )
-                .padding(.top, 44)
+                .dejaEspacioSalir()
             }
 
             if let p = game.curtainFor {
@@ -204,7 +227,7 @@ struct BattleshipView: View {
     private var message: String {
         switch game.phase {
         case .placing(let p):
-            return "\(session.players[p].name), acomoda tu flota"
+            return game.canConfirm ? "\(session.players[p].name), acomoda tu flota" : "Los barcos no se pueden tocar"
         case .over:
             return "¡\(session.players[game.current].name) hundió toda la flota!"
         case .battle:
@@ -226,36 +249,116 @@ struct BattleshipView: View {
 struct BattleshipPlacementView: View {
     let game: BattleshipGame
     let player: Int
+    @Environment(\.barraLateral) private var barraLateral
+
+    private var ready: AccionBarra {
+        AccionBarra(titulo: "¡Listo!", simbolo: "checkmark", color: Arcade.yellow, encendido: true, habilitado: game.canConfirm) {
+            withAnimation(.linear(duration: 0.14)) { game.confirmPlacement() }
+        }
+    }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Text("Tu flota")
-                .font(Theme.titleFont(20))
-                .foregroundStyle(.white)
-            BattleshipSeaView(
-                grid: game.grids[player],
-                color: game.session.players[player].color,
-                revealShips: game.curtainFor == nil
-            )
-            .animation(.linear(duration: 0.14), value: game.grids[player])
-            HStack(spacing: 10) {
-                Button {
-                    withAnimation(.linear(duration: 0.14)) { game.shuffle() }
-                } label: {
-                    ArcadeLabel("Reacomodar", systemImage: "shuffle")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                Button {
-                    withAnimation(.linear(duration: 0.14)) { game.confirmPlacement() }
-                } label: {
-                    ArcadeLabel("¡Listo!", systemImage: "checkmark")
+        VStack(spacing: 12) {
+            Text("Arrastra para mover · Toca para girar")
+                .font(Arcade.font(13))
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+            BattleshipFleetEditor(game: game, player: player)
+            if !barraLateral {
+                Button(action: ready.accion) {
+                    ArcadeLabel(ready.titulo, systemImage: ready.simbolo)
                 }
                 .buttonStyle(PrimaryButtonStyle(color: game.session.players[player].color))
+                .disabled(!ready.habilitado)
+                .opacity(ready.habilitado ? 1 : 0.4)
+                .frame(maxWidth: 420)
             }
-            .frame(maxWidth: 420)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .barraDuo(game.curtainFor == nil ? [ready] : [])
     }
+}
+
+/// El mar propio antes de la batalla: cada barco se arrastra con el dedo y se gira con un toque.
+struct BattleshipFleetEditor: View {
+    let game: BattleshipGame
+    let player: Int
+    @State private var lifted: BattleshipLift?
+    /// Vuelve a `false` también si el sistema cancela el gesto.
+    @GestureState private var isDragging = false
+
+    private var grid: BattleshipGrid { game.grids[player] }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            let cell = side / CGFloat(BattleshipGrid.size)
+            BattleshipSeaView(
+                grid: grid,
+                color: game.session.players[player].color,
+                revealShips: game.curtainFor == nil,
+                lifted: lifted,
+                crowded: game.curtainFor == nil ? grid.crowded.subtracting(lifted.map { [$0.ship] } ?? []) : [],
+                label: "Tu flota",
+                onTap: { tapped in
+                    if let ship = nearestShip(to: tapped) { game.rotate(ship, around: tapped) }
+                }
+            )
+            .frame(width: side, height: side)
+            .gesture(drag(cell: cell))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { lifted = nil }
+        }
+    }
+
+    private func drag(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .updating($isDragging) { _, dragging, _ in dragging = true }
+            .onChanged { value in
+                guard cell > 0 else { return }
+                if lifted == nil {
+                    let n = BattleshipGrid.size
+                    let c = min(max(Int(value.startLocation.x / cell), 0), n - 1)
+                    let r = min(max(Int(value.startLocation.y / cell), 0), n - 1)
+                    guard let ship = nearestShip(to: r * n + c) else { return }
+                    Haptics.tap()
+                    Sonido.play(.seleccion)
+                    lifted = BattleshipLift(ship: ship, offset: .zero, cells: grid.ships[ship].cells, fits: true)
+                }
+                guard var lift = lifted else { return }
+                let cells = grid.shifted(
+                    lift.ship,
+                    rows: Int((value.translation.height / cell).rounded()),
+                    columns: Int((value.translation.width / cell).rounded())
+                )
+                if cells != lift.cells { Haptics.selection() }
+                lift.offset = value.translation
+                lift.cells = cells
+                lift.fits = grid.fits(lift.ship, at: cells)
+                lifted = lift
+            }
+            .onEnded { _ in
+                if let lift = lifted { game.move(lift.ship, to: lift.cells) }
+                lifted = nil
+            }
+    }
+
+    /// El barco de esa casilla o, como el dedo es gordo, el de una casilla vecina.
+    private func nearestShip(to cell: Int) -> Int? {
+        grid.shipIndex(at: cell)
+            ?? BattleshipGrid.adjacent(to: cell).lazy.compactMap(grid.shipIndex).first
+            ?? BattleshipGrid.neighborhood(of: cell).lazy.compactMap(grid.shipIndex).first
+    }
+}
+
+/// Un barco en el dedo: cuánto se ha movido y dónde quedaría si lo sueltan.
+struct BattleshipLift: Equatable {
+    let ship: Int
+    var offset: CGSize
+    var cells: [Int]
+    var fits: Bool
 }
 
 struct BattleshipBattleView: View {
@@ -317,6 +420,11 @@ struct BattleshipSeaView: View {
     var revealShips: Bool
     var lastShot: Int? = nil
     var fx = FxTablero()
+    /// Barco que se está arrastrando (solo al acomodar la flota).
+    var lifted: BattleshipLift? = nil
+    /// Barcos mal puestos, en rojo.
+    var crowded: Set<Int> = []
+    var label: String? = nil
     var onTap: ((Int) -> Void)? = nil
 
     private let n = BattleshipGrid.size
@@ -326,10 +434,19 @@ struct BattleshipSeaView: View {
             let side = min(proxy.size.width, proxy.size.height)
             let cell = side / CGFloat(n)
             Canvas { ctx, _ in
-                draw(&ctx, cell: cell)
+                drawLines(&ctx, cell: cell)
             }
             .frame(width: side, height: side)
-            .pixelated(3)
+            // En el mapa chico las líneas gruesas tapaban el agua.
+            .pixelated(cell < 24 ? 1 : 3)
+            .clipped()
+            // Los barcos y los disparos ya son de píxeles: van nítidos encima.
+            .overlay {
+                Canvas { ctx, _ in
+                    drawShips(&ctx, cell: cell)
+                    drawShots(&ctx, cell: cell)
+                }
+            }
             .frame(width: side, height: side)
             .allowsHitTesting(false)
             .background(Arcade.darkBlue)
@@ -354,52 +471,62 @@ struct BattleshipSeaView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .boardAccessibility("\(onTap == nil ? "Tu flota" : "Mar rival"), \(grid.shipsAfloat) barcos a flote", rows: n, columns: n) { cell in
+        .boardAccessibility("\(label ?? (onTap == nil ? "Tu flota" : "Mar rival")), \(grid.shipsAfloat) barcos a flote", rows: n, columns: n) { cell in
             if grid.shots.contains(cell) { return grid.shipIndex(at: cell) == nil ? "agua" : "tocado" }
             return revealShips && grid.shipIndex(at: cell) != nil ? "barco" : "sin disparar"
         } action: { onTap?($0) }
     }
 
-    private func draw(_ ctx: inout GraphicsContext, cell: CGFloat) {
-        // Cuadrícula
+    private func drawLines(_ ctx: inout GraphicsContext, cell: CGFloat) {
         var lines = Path()
         for i in 1..<n {
             let v = cell * CGFloat(i)
             lines.move(to: CGPoint(x: v, y: 0)); lines.addLine(to: CGPoint(x: v, y: cell * CGFloat(n)))
             lines.move(to: CGPoint(x: 0, y: v)); lines.addLine(to: CGPoint(x: cell * CGFloat(n), y: v))
         }
-        ctx.stroke(lines, with: .color(Arcade.blue), lineWidth: 3)
+        ctx.stroke(lines, with: .color(Arcade.blue), lineWidth: cell < 24 ? 1 : 3)
+    }
 
-        // Barcos: siempre los hundidos; todos si se revelan.
-        for i in grid.ships.indices where revealShips || grid.isSunk(i) {
+    private func rect(_ cells: [Int], cell: CGFloat) -> CGRect {
+        let first = cells[0], last = cells[cells.count - 1]
+        return CGRect(
+            x: CGFloat(first % n) * cell, y: CGFloat(first / n) * cell,
+            width: CGFloat(last % n - first % n + 1) * cell, height: CGFloat(last / n - first / n + 1) * cell
+        )
+    }
+
+    /// Siempre los hundidos; todos si se revelan. El que está en el dedo va al final, encima de los demás.
+    private func drawShips(_ ctx: inout GraphicsContext, cell: CGFloat) {
+        for i in grid.ships.indices where (revealShips || grid.isSunk(i)) && i != lifted?.ship {
             let ship = grid.ships[i]
-            let first = ship.cells[0], last = ship.cells[ship.cells.count - 1]
-            let rect = CGRect(
-                x: CGFloat(first % n) * cell, y: CGFloat(first / n) * cell,
-                width: CGFloat(last % n - first % n + 1) * cell, height: CGFloat(last / n - first / n + 1) * cell
-            ).insetBy(dx: cell * 0.12, dy: cell * 0.12)
-            let hull = Path(rect)
-            let sunk = grid.isSunk(i)
-            ctx.fill(hull, with: .color(sunk ? Arcade.darkRed : .white))
-            ctx.stroke(hull, with: .color(sunk ? Arcade.red : color), lineWidth: 3)
+            if crowded.contains(i) { mark(&ctx, ship.cells, color: Arcade.red, cell: cell) }
+            ctx.draw(BattleshipSprites.image(of: ship, index: i, color: color, sunk: grid.isSunk(i)), in: rect(ship.cells, cell: cell))
         }
+        if let lifted, revealShips {
+            let ship = grid.ships[lifted.ship]
+            mark(&ctx, lifted.cells, color: lifted.fits ? Arcade.green : Arcade.red, cell: cell)
+            let image = BattleshipSprites.image(of: ship, index: lifted.ship, color: color, sunk: false)
+            ctx.draw(image, in: rect(ship.cells, cell: cell).offsetBy(dx: lifted.offset.width, dy: lifted.offset.height))
+        }
+    }
 
-        // Disparos
+    private func mark(_ ctx: inout GraphicsContext, _ cells: [Int], color: Color, cell: CGFloat) {
+        let area = Path(rect(cells, cell: cell))
+        ctx.fill(area, with: .color(color.opacity(0.45)))
+        ctx.stroke(area, with: .color(color), lineWidth: 3)
+    }
+
+    private func drawShots(_ ctx: inout GraphicsContext, cell: CGFloat) {
+        let fire = Image(uiImage: PixelSpriteCache.image(rows: BattleshipSprites.fuego, tint: .white)).interpolation(.none)
         for shot in grid.shots {
-            let center = CGPoint(x: (CGFloat(shot % n) + 0.5) * cell, y: (CGFloat(shot / n) + 0.5) * cell)
-            if grid.shipIndex(at: shot) != nil {
-                let r = cell * 0.3
-                let flame = Path(CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-                ctx.fill(flame, with: .color(Arcade.red))
-                var x = Path()
-                let k = cell * 0.18
-                x.move(to: CGPoint(x: center.x - k, y: center.y - k)); x.addLine(to: CGPoint(x: center.x + k, y: center.y + k))
-                x.move(to: CGPoint(x: center.x + k, y: center.y - k)); x.addLine(to: CGPoint(x: center.x - k, y: center.y + k))
-                ctx.stroke(x, with: .color(.white), style: StrokeStyle(lineWidth: max(3, cell * 0.1), lineCap: .square))
+            let square = CGRect(x: CGFloat(shot % n) * cell, y: CGFloat(shot / n) * cell, width: cell, height: cell)
+            if let ship = grid.shipIndex(at: shot) {
+                // Hundido: llama chica, para que se reconozca qué barco era.
+                let margin = cell * (grid.isSunk(ship) ? 0.27 : 0.06)
+                ctx.draw(fire, in: square.insetBy(dx: margin, dy: margin))
             } else {
                 let r = max(3, cell * 0.13)
-                ctx.fill(Path(CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-                         with: .color(Arcade.cyan))
+                ctx.fill(Path(CGRect(x: square.midX - r, y: square.midY - r, width: r * 2, height: r * 2)), with: .color(Arcade.cyan))
             }
         }
     }

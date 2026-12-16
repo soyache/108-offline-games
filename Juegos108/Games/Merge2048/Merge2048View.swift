@@ -113,15 +113,14 @@ struct Merge2048View: View {
                     ("Mayor", "\(game.board.maxTile)"),
                     ("Jugadas", "\(game.moves)"),
                 ],
-                message: game.isOver ? "Ya no hay movimientos" : "Desliza para juntar fichas iguales"
-            ) {
-                PuzzleActionButton(title: "Deshacer (\(game.undosLeft))", symbol: "arrow.uturn.backward", isEnabled: game.canUndo) {
-                    withAnimation(.linear(duration: 0.14)) { game.undo() }
-                }
-                PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
-                    confirmEnd = true
-                }
-            }
+                message: game.isOver ? "Ya no hay movimientos" : "Desliza para juntar fichas iguales",
+                actions: [
+                    AccionBarra(titulo: "Deshacer (\(game.undosLeft))", simbolo: "arrow.uturn.backward", corto: "Atrás (\(game.undosLeft))", habilitado: game.canUndo) {
+                        withAnimation(.linear(duration: 0.14)) { game.undo() }
+                    },
+                    AccionBarra(titulo: "Terminar", simbolo: "flag.checkered", habilitado: !game.isOver) { confirmEnd = true },
+                ]
+            )
         }
         .arcadeDialog(
             "¿Terminar la partida?", isPresented: $confirmEnd,

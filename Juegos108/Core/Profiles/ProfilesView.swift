@@ -13,9 +13,9 @@ struct ProfilesView: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                ArcadeHeader(title: "Jugadores") {
-                    ArcadeIconButton(symbol: "plus", name: "Nuevo jugador", color: Arcade.cyan) { showEditor = true }
-                }
+                ArcadeHeader(title: "Jugadores", acciones: [
+                    AccionBarra(titulo: "Nuevo jugador", simbolo: "plus", corto: "Nuevo", color: Arcade.cyan) { showEditor = true },
+                ])
                 if store.profiles.isEmpty {
                     ArcadeEmptyState(
                         title: "Sin jugadores",
@@ -40,7 +40,8 @@ struct ProfilesView: View {
                 }
             }
             .background(AppBackground())
-            .toolbarVisibility(.hidden, for: .navigationBar)
+            .barraDeSecciones()
+            .conBarraDuo()
             .navigationDestination(for: UUID.self) { id in
                 ProfileDetailView(profileID: id)
             }
@@ -111,12 +112,12 @@ struct ProfileDetailView: View {
 
     private func content(_ profile: Profile) -> some View {
         VStack(spacing: 0) {
-            ArcadeHeader(title: profile.name, onBack: { dismiss() }) {
-                ArcadeIconButton(symbol: "pencil", name: "Editar", color: Arcade.cyan) { showEditor = true }
-            }
+            ArcadeHeader(title: profile.name, acciones: [
+                AccionBarra(titulo: "Editar", simbolo: "pencil", color: Arcade.cyan) { showEditor = true },
+            ], onBack: { dismiss() })
             details(profile)
         }
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .conBarraDuo()
         .sheet(isPresented: $showEditor) {
             ProfileEditorView(profile: profile) { _ in }
         }

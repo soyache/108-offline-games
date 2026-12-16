@@ -279,20 +279,24 @@ struct ViborasRenderer {
         }
     }
 
+    /// Avisos de la sala: pocos, en letra chica y un renglón cada uno, para no tapar la arena.
     private func drawFeed(_ ctx: GraphicsContext) {
-        var y = hud.minY + (narrow ? 172 : engine.player == nil ? 56 : 136)
+        var y = hud.minY + (narrow ? 152 : engine.player == nil ? 56 : 130)
         let maxWidth = max(120, hud.width - (narrow ? 0 : leaderboardWidth) - 40)
-        for item in engine.feed.suffix(narrow ? 3 : 5) {
+        for item in engine.feed.suffix(narrow ? 2 : 3) {
             let age = engine.time - item.time
-            if age > 6 && Int(now * 8) % 2 == 0 { continue }
+            if age > 4 { continue }
+            if age > 3.4 && Int(now * 8) % 2 == 0 { continue }
             let color: Color = item.kind == 1 ? Retro.yellow : (item.kind == 2 ? Retro.cyan : .white)
             let icon = item.kind == 2 ? "+ " : "» "
-            let resolved = ctx.resolve(text(icon + item.text, 13, color))
-            let sz = resolved.measure(in: CGSize(width: maxWidth, height: 40))
-            let rect = CGRect(x: hud.minX + 10, y: y, width: sz.width + 14, height: sz.height + 8)
-            Retro.panel(ctx, rect, border: item.kind == 1 ? Retro.yellow : Retro.darkBlue)
-            ctx.draw(resolved, in: CGRect(x: rect.minX + 7, y: rect.minY + 4, width: sz.width + 1, height: sz.height + 1))
-            y += rect.height + 4
+            let resolved = ctx.resolve(text(icon + item.text, 10, color))
+            let size = resolved.measure(in: CGSize(width: 1000, height: 20))
+            let rect = CGRect(x: hud.minX + 10, y: y, width: min(size.width, maxWidth) + 8, height: size.height + 2)
+            var row = ctx
+            row.clip(to: Path(rect))
+            row.fill(Path(rect), with: .color(.black.opacity(0.6)))
+            row.draw(resolved, at: CGPoint(x: rect.minX + 4, y: rect.midY), anchor: .leading)
+            y += rect.height + 2
         }
     }
 

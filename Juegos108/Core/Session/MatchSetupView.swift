@@ -11,6 +11,7 @@ struct MatchSetupView: View {
     /// Cuadro para el que elige la lista (empieza en el rival).
     @State private var activeSlot = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.barraLateral) private var barraLateral
 
     var body: some View {
         GeometryReader { proxy in
@@ -18,9 +19,10 @@ struct MatchSetupView: View {
             let wide = fold?.isVerticalFold ?? (proxy.size.width > proxy.size.height * 1.1)
             VStack(spacing: 0) {
                 HStack(spacing: 14) {
-                    ArcadeIconButton(symbol: "chevron.left", name: "Volver") { dismiss() }
+                    if !barraLateral { ArcadeIconButton(symbol: "chevron.left", name: "Volver") { dismiss() } }
                     Spacer()
                 }
+                .frame(minHeight: 44)
                 .overlay {
                     ArcadeTitle(definition.title, size: 33)
                         .accessibilityElement(children: .ignore)
@@ -56,7 +58,8 @@ struct MatchSetupView: View {
             .scrollIndicators(.hidden)
         }
         .background(AppBackground())
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .barraDuo([AccionBarra(titulo: "Volver", simbolo: "chevron.left") { dismiss() }], lugar: .topBarLeading)
+        .conBarraDuo()
         .sheet(isPresented: $showNewProfile) {
             ProfileEditorView(profile: nil) { created in
                 if let created, slots.indices.contains(activeSlot) {

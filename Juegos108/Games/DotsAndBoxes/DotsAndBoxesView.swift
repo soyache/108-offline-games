@@ -105,7 +105,7 @@ struct DotsAndBoxesView: View {
                 caption: { _ in "cuadros" },
                 message: message
             )
-            .padding(.top, 44)
+            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

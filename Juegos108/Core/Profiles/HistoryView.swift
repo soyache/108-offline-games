@@ -5,13 +5,22 @@ struct HistoryView: View {
     @Environment(ProfileStore.self) private var store
     @State private var confirmClear = false
 
+    private var acciones: [AccionBarra] {
+        guard !store.history.isEmpty else { return [] }
+        return [AccionBarra(titulo: "Borrar historial", simbolo: "trash.fill", corto: "Borrar", color: Arcade.red) { confirmClear = true }]
+    }
+
     var body: some View {
+        NavigationStack {
+            contenido
+                .barraDeSecciones()
+                .conBarraDuo()
+        }
+    }
+
+    private var contenido: some View {
         VStack(spacing: 0) {
-            ArcadeHeader(title: "Tabla") {
-                if !store.history.isEmpty {
-                    ArcadeIconButton(symbol: "trash.fill", name: "Borrar historial", color: Arcade.red) { confirmClear = true }
-                }
-            }
+            ArcadeHeader(title: "Tabla", acciones: acciones)
             if store.history.isEmpty {
                 ArcadeEmptyState(title: "Sin partidas", message: "Aquí aparecerá cada duelo con su ganador.")
             } else {

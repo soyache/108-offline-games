@@ -50,7 +50,7 @@ struct FaceOffLayout<Panel: View, Scene: View>: View {
                 HStack(spacing: 0) {
                     panel(0)
                         .padding(.horizontal, 10)
-                        .padding(.top, 44)
+                        .dejaEspacioSalir()
                         .padding(.bottom, 8)
                         .frame(width: panelW)
                     scene

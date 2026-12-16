@@ -116,7 +116,7 @@ struct ConnectFourView: View {
                 activeIndex: game.isOver ? nil : game.current,
                 message: message
             )
-            .padding(.top, 44)
+            .dejaEspacioSalir()
         }
         .onAppear { game.start() }
     }

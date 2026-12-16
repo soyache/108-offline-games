@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Dónde va cada cosa en pantalla.
 ///
-/// - Normal: la arena ocupa todo; turbo abajo a la izquierda y minimapa abajo a la derecha.
+/// - Normal: la arena ocupa todo; minimapa abajo a la izquierda y turbo abajo a la derecha.
 /// - iPhone Duo como laptop (pliegue horizontal): arena arriba, mando abajo (como consola).
-/// - iPhone Duo como libro: arena completa, el turbo y el minimapa quedan a cada lado del pliegue.
+/// - iPhone Duo como libro: arena completa, el minimapa y el turbo quedan a cada lado del pliegue.
 struct ViborasLayout: Equatable {
     var world: CGRect = .zero
     /// Parte de la arena libre de cámaras y bordes: ahí va el marcador.
@@ -34,9 +34,9 @@ struct ViborasLayout: Equatable {
             boostRadius = min(max(pad.height * 0.24, 36), 60)
             boostCenter = CGPoint(x: pad.maxX - 28 - boostRadius, y: pad.midY)
         } else {
-            boostCenter = CGPoint(x: hud.minX + 22 + boostRadius, y: hud.maxY - 22 - boostRadius)
+            boostCenter = CGPoint(x: hud.maxX - 22 - boostRadius, y: hud.maxY - 22 - boostRadius)
         }
-        minimapCenter = CGPoint(x: hud.maxX - 14 - minimapRadius, y: hud.maxY - 14 - minimapRadius)
+        minimapCenter = CGPoint(x: hud.minX + 14 + minimapRadius, y: hud.maxY - 14 - minimapRadius)
     }
 }
 

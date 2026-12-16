@@ -24,6 +24,8 @@ struct ProfileEditorView: View {
                 onFinish(nil)
                 dismiss()
             })
+            // Esta hoja no tiene barra del sistema: sus botones van siempre adentro.
+            .environment(\.barraLateral, false)
             ScrollView {
                 VStack(spacing: 24) {
                     PlayerAvatar(name: trimmedName.isEmpty ? "?" : trimmedName, color: color.color, emoji: emoji, size: 110)

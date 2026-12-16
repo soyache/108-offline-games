@@ -11,7 +11,7 @@ enum DartsModule: GameModule {
         category: .sports,
         seating: .turns,
         supportsBots: true,
-        rules: "Cada jugador empieza con \(DartsGame.startScore) puntos y lanza 3 dardos por turno. Mantén el dedo sobre la diana para apuntar (la mira se mueve un poco, ¡pulso firme!) y suelta para lanzar. Los puntos se restan; el anillo exterior vale doble y el interior triple. Gana quien llegue exactamente a 0. Si te pasas, el turno no cuenta. Tras \(DartsGame.maxRounds) rondas gana quien tenga menos puntos.",
+        rules: "Cada jugador empieza con \(DartsGame.startScore) puntos y lanza 3 dardos por turno. Se apunta con dos barras que no paran: el primer toque fija la altura y el segundo fija el lado y lanza el dardo. Los puntos se restan; el anillo exterior vale doble y el interior triple. Gana quien llegue exactamente a 0. Si te pasas, el turno no cuenta. Tras \(DartsGame.maxRounds) rondas gana quien tenga menos puntos.",
         makeView: { session in AnyView(DartsView(session: session)) }
     )
 }

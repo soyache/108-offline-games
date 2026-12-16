@@ -178,6 +178,7 @@ final class TanksGame {
 struct TanksView: View {
     let session: GameSession
     @State private var game: TanksGame
+    @Environment(\.barraLateral) private var barraLateral
 
     init(session: GameSession) {
         self.session = session
@@ -191,7 +192,7 @@ struct TanksView: View {
                 VStack(spacing: 8) {
                     TanksStrip(game: game)
                         .frame(height: 44)
-                        .padding(.leading, 62)
+                        .padding(.leading, barraLateral ? 10 : 62)
                         .padding(.trailing, 10)
                     battlefield
                         .padding(.horizontal, 10)
@@ -204,7 +205,7 @@ struct TanksView: View {
                 VStack(spacing: 10) {
                     TanksStrip(game: game, showsMessage: false)
                         .frame(height: 44)
-                        .padding(.leading, 62)
+                        .padding(.leading, barraLateral ? 10 : 62)
                         .padding(.trailing, 10)
                     Text(game.message)
                         .font(Arcade.font(17))
@@ -234,7 +235,7 @@ struct TanksView: View {
                         )
                         TanksControls(game: game)
                     }
-                    .padding(.top, 44)
+                    .dejaEspacioSalir()
                     .padding(.bottom, 8)
                 }
             }

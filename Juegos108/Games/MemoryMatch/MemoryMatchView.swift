@@ -156,9 +156,7 @@ struct MemoryMatchView: View {
                         ],
                         message: game.isOver ? "¡Todas las parejas!" : "Encuentra las parejas con menos intentos",
                         level: game.level
-                    ) {
-                        EmptyView()
-                    }
+                    )
                 }
             }
             .transition(.opacity)

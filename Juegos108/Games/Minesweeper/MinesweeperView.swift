@@ -147,17 +147,17 @@ struct MinesweeperView: View {
                             ("Nivel", game.level?.title ?? ""),
                         ],
                         message: "Toca para destapar · mantén presionado para poner bandera",
-                        level: game.level
-                    ) {
-                        PuzzleActionButton(
-                            title: game.flagMode ? "Modo bandera" : "Modo destapar",
-                            symbol: game.flagMode ? "flag.fill" : "hand.tap.fill",
-                            isOn: game.flagMode,
-                            tint: Arcade.red
-                        ) {
-                            game.flagMode.toggle()
-                        }
-                    }
+                        level: game.level,
+                        actions: [
+                            AccionBarra(
+                                titulo: game.flagMode ? "Modo bandera" : "Modo destapar",
+                                simbolo: game.flagMode ? "flag.fill" : "hand.tap.fill",
+                                corto: game.flagMode ? "Bandera" : "Destapar",
+                                color: Arcade.red,
+                                encendido: game.flagMode
+                            ) { game.flagMode.toggle() },
+                        ]
+                    )
                 }
             }
             .transition(.opacity)
