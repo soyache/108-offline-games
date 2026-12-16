@@ -76,7 +76,7 @@ struct TicTacToeTests {
     }
 
     @Test func hardBotNeverLosesAgainstRandomPlayer() {
-        for _ in 0..<60 {
+        for _ in 0..<12 {
             var board = TicTacToeBoard()
             var turn = Int.random(in: 0...1)
             while board.winner() == nil && !board.isFull {

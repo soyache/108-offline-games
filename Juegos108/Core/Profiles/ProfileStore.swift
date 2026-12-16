@@ -39,7 +39,7 @@ final class ProfileStore {
         load()
     }
 
-    static var defaultURL: URL? {
+    nonisolated static var defaultURL: URL? {
         guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("juegos108-store.json")
