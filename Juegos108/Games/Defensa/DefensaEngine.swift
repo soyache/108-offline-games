@@ -52,7 +52,7 @@ final class DefensaEngine: SoloArcadeEngine {
     private var popups: [(text: String, position: CGPoint, born: Double)] = []
     private var banner: (text: String, until: Double)?
 
-    init(shipColor: Color = Color(hex: 0x38D6FF), seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
+    init(shipColor: Color = Arcade.cyan, seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
         self.shipColor = shipColor
         rng = SoloArcadeRandom(seed: seed)
         alive = Array(repeating: Array(repeating: true, count: Self.columns), count: Self.rows)
@@ -293,7 +293,7 @@ final class DefensaEngine: SoloArcadeEngine {
             }
             if let s = saucer, abs(shot.x - s.x) < 20, abs(shot.y - 40) < 10 {
                 score += s.value
-                explosions.append((CGPoint(x: s.x, y: 40), time, Color(hex: 0xFF5CC8), true))
+                explosions.append((CGPoint(x: s.x, y: 40), time, Arcade.magenta, true))
                 popups.append(("+\(s.value)", CGPoint(x: s.x, y: 40), time))
                 saucer = nil
                 Haptics.success()
@@ -358,37 +358,27 @@ final class DefensaEngine: SoloArcadeEngine {
 
     static func rowColor(_ row: Int) -> Color {
         switch row {
-        case 0: Color(hex: 0xFF5CC8)
-        case 1, 2: Color(hex: 0x38D6FF)
-        default: Color(hex: 0x3DDC84)
+        case 0: Arcade.magenta
+        case 1, 2: Arcade.cyan
+        default: Arcade.green
         }
     }
 
     func draw(_ ctx: GraphicsContext) {
         let full = CGRect(origin: .zero, size: fieldSize)
-        ctx.fill(
-            Path(full),
-            with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x05061A), Color(hex: 0x120A33), Color(hex: 0x1C0B3A)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: full.maxY)
-            )
-        )
+        ctx.fill(Path(full), with: .color(.black))
         SoloArcadeDraw.starfield(ctx, size: fieldSize, count: 70, seed: 42, time: time, speed: 14)
-
-        // Planeta en el horizonte
-        let planet = CGRect(x: -80, y: Self.height - 40, width: Self.width + 160, height: 220)
-        ctx.fill(Path(ellipseIn: planet), with: .linearGradient(Gradient(colors: [Color(hex: 0x3A2A7A).opacity(0.7), .clear]), startPoint: CGPoint(x: 0, y: planet.minY), endPoint: CGPoint(x: 0, y: planet.minY + 60)))
 
         // Línea de invasión
         var line = Path()
         line.move(to: CGPoint(x: 0, y: Self.invasionLine + 8))
         line.addLine(to: CGPoint(x: Self.width, y: Self.invasionLine + 8))
-        ctx.stroke(line, with: .color(Color(hex: 0xFF4D5E).opacity(0.18)), style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
+        ctx.stroke(line, with: .color(Arcade.darkRed), style: StrokeStyle(lineWidth: 2, dash: [4, 6]))
 
         // Escudos
         var shieldPath = Path()
         for s in shields { shieldPath.addRect(s) }
-        ctx.fill(shieldPath, with: .color(Color(hex: 0x3DDC84).opacity(0.85)))
+        ctx.fill(shieldPath, with: .color(Arcade.green))
 
         // Enemigos
         let frame = Int(time * 2.5) % 2
@@ -401,17 +391,17 @@ final class DefensaEngine: SoloArcadeEngine {
         // Platillo
         if let s = saucer {
             let body = Path(ellipseIn: CGRect(x: s.x - 20, y: 34, width: 40, height: 12))
-            SoloArcadeDraw.glow(ctx, body, color: Color(hex: 0xFF5CC8), radius: 10)
-            ctx.fill(Path(ellipseIn: CGRect(x: s.x - 9, y: 26, width: 18, height: 14)), with: .color(Color(hex: 0x38D6FF).opacity(0.8)))
+            ctx.fill(body, with: .color(Arcade.magenta))
+            ctx.fill(Path(ellipseIn: CGRect(x: s.x - 9, y: 26, width: 18, height: 14)), with: .color(Arcade.cyan))
             for k in 0..<3 {
                 let on = (Int(time * 8) + k) % 3 == 0
-                ctx.fill(Path(ellipseIn: CGRect(x: s.x - 12 + CGFloat(k) * 10, y: 39, width: 4, height: 4)), with: .color(on ? .white : Color(hex: 0xFFD23F)))
+                ctx.fill(Path(ellipseIn: CGRect(x: s.x - 12 + CGFloat(k) * 10, y: 39, width: 4, height: 4)), with: .color(on ? .white : Arcade.yellow))
             }
         }
 
         // Disparos
         for shot in shots {
-            SoloArcadeDraw.glow(ctx, Path(roundedRect: CGRect(x: shot.x - 1.5, y: shot.y - 7, width: 3, height: 14), cornerRadius: 1.5), color: shipColor, radius: 6, fill: .color(.white))
+            ctx.fill(Path(CGRect(x: shot.x - 1.5, y: shot.y - 7, width: 3, height: 14)), with: .color(.white))
         }
         for shot in enemyShots {
             var zig = Path()
@@ -420,7 +410,7 @@ final class DefensaEngine: SoloArcadeEngine {
             zig.addLine(to: CGPoint(x: shot.x + wobble, y: shot.y - 2))
             zig.addLine(to: CGPoint(x: shot.x - wobble, y: shot.y + 2))
             zig.addLine(to: CGPoint(x: shot.x, y: shot.y + 7))
-            ctx.stroke(zig, with: .color(Color(hex: 0xFFD23F)), lineWidth: 2.5)
+            ctx.stroke(zig, with: .color(Arcade.yellow), lineWidth: 2.5)
         }
 
         // Nave
@@ -437,15 +427,18 @@ final class DefensaEngine: SoloArcadeEngine {
             for i in 0..<10 {
                 let a = Double(i) / 10 * 2 * .pi
                 let p = CGPoint(x: e.position.x + CGFloat(cos(a)) * radius, y: e.position.y + CGFloat(sin(a)) * radius)
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)), with: .color(e.color.opacity(1 - Double(k))))
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)), with: .color(e.color))
             }
-            ctx.fill(Path(ellipseIn: CGRect(x: e.position.x - radius * 0.4, y: e.position.y - radius * 0.4, width: radius * 0.8, height: radius * 0.8)), with: .color(.white.opacity(max(0, 0.7 - Double(k)))))
+            if k < 0.4 { ctx.fill(Path(ellipseIn: CGRect(x: e.position.x - radius * 0.4, y: e.position.y - radius * 0.4, width: radius * 0.8, height: radius * 0.8)), with: .color(.white)) }
         }
 
+    }
+
+    func drawText(_ ctx: GraphicsContext) {
         for p in popups {
             let age = time - p.born
             ctx.draw(
-                Text(p.text).font(.system(size: 16, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: 0xFF5CC8).opacity(1 - age / 0.9)),
+                Text(p.text).font(Arcade.font(16)).foregroundStyle(Arcade.magenta),
                 at: CGPoint(x: p.position.x, y: p.position.y - CGFloat(age) * 24)
             )
         }
@@ -454,7 +447,7 @@ final class DefensaEngine: SoloArcadeEngine {
             SoloArcadeDraw.banner(
                 ctx, at: CGPoint(x: Self.width / 2, y: Self.height * 0.55),
                 title: banner.text, size: 30,
-                color: isOver ? Color(hex: 0xFF4D5E) : Theme.accent
+                color: isOver ? Arcade.red : Theme.accent
             )
         }
     }
@@ -476,8 +469,8 @@ final class DefensaEngine: SoloArcadeEngine {
         fire.move(to: CGPoint(x: x - 5, y: y + 10))
         fire.addLine(to: CGPoint(x: x, y: y + 10 + flame))
         fire.addLine(to: CGPoint(x: x + 5, y: y + 10))
-        ctx.fill(fire, with: .color(Color(hex: 0xFF8A3D)))
-        SoloArcadeDraw.glow(ctx, hull, color: shipColor, radius: 8)
+        ctx.fill(fire, with: .color(Arcade.orange))
+        ctx.fill(hull, with: .color(shipColor))
         ctx.fill(Path(ellipseIn: CGRect(x: x - 3.5, y: y - 8, width: 7, height: 9)), with: .color(.white.opacity(0.9)))
     }
 
@@ -491,7 +484,7 @@ final class DefensaEngine: SoloArcadeEngine {
             var dome = Path()
             dome.addArc(center: CGPoint(x: p.x, y: p.y + 1), radius: w * 0.42, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
             dome.closeSubpath()
-            SoloArcadeDraw.glow(ctx, dome, color: color, radius: 5)
+            ctx.fill(dome, with: .color(color))
             for k in 0..<4 {
                 let x = p.x - w * 0.3 + CGFloat(k) * w * 0.2
                 var t = Path()
@@ -518,14 +511,14 @@ final class DefensaEngine: SoloArcadeEngine {
             wings.move(to: CGPoint(x: p.x + w * 0.2, y: p.y))
             wings.addLine(to: CGPoint(x: p.x + w * 0.5, y: p.y + flap))
             wings.addLine(to: CGPoint(x: p.x + w * 0.25, y: p.y + 5))
-            ctx.stroke(wings, with: .color(color.opacity(0.85)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            SoloArcadeDraw.glow(ctx, body, color: color, radius: 5)
+            ctx.stroke(wings, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter))
+            ctx.fill(body, with: .color(color))
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)), with: .color(.white))
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)), with: .color(.black))
         default:
             // Bichito redondo con antenas y patitas
-            let body = Path(roundedRect: CGRect(x: p.x - w * 0.36, y: p.y - h * 0.32, width: w * 0.72, height: h * 0.62), cornerRadius: h * 0.3)
-            SoloArcadeDraw.glow(ctx, body, color: color, radius: 5)
+            let body = Path(CGRect(x: p.x - w * 0.36, y: p.y - h * 0.32, width: w * 0.72, height: h * 0.62))
+            ctx.fill(body, with: .color(color))
             var antennas = Path()
             antennas.move(to: CGPoint(x: p.x - 4, y: p.y - h * 0.3))
             antennas.addLine(to: CGPoint(x: p.x - 7, y: p.y - h * 0.55))
@@ -539,8 +532,8 @@ final class DefensaEngine: SoloArcadeEngine {
                 legs.addLine(to: CGPoint(x: p.x + s * (6 + spread), y: p.y + h * 0.52))
             }
             ctx.stroke(legs, with: .color(color), lineWidth: 2)
-            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 3, width: 4.5, height: 4.5)), with: .color(Color(hex: 0x0B1030)))
-            ctx.fill(Path(ellipseIn: CGRect(x: p.x + 1.5, y: p.y - 3, width: 4.5, height: 4.5)), with: .color(Color(hex: 0x0B1030)))
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 3, width: 4.5, height: 4.5)), with: .color(.black))
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x + 1.5, y: p.y - 3, width: 4.5, height: 4.5)), with: .color(.black))
         }
     }
 }

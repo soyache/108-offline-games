@@ -4,6 +4,7 @@ import SwiftUI
 struct GameHostView: View {
     let session: GameSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var confirmExit = false
 
     var body: some View {
@@ -16,9 +17,9 @@ struct GameHostView: View {
 
             if let outcome = session.outcome {
                 ResultOverlay(session: session, outcome: outcome, onRematch: {
-                    withAnimation(.spring(duration: 0.4)) { session.rematch() }
-                }, onExit: { dismiss() })
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                    withAnimation(.linear(duration: 0.14)) { session.rematch() }
+                }, onExit: exit)
+                .transition(.opacity)
                 .zIndex(10)
             }
         }
@@ -26,49 +27,67 @@ struct GameHostView: View {
             if session.isPlaying {
                 GeometryReader { proxy in
                     closeButton
-                        .position(closeButtonPosition(in: proxy.size))
+                        .position(Self.closeButtonPosition(
+                            session.definition.closeButton, in: proxy.size, fold: proxy.foldFrame
+                        ))
                 }
             }
         }
-        .onChange(of: confirmExit) { _, showing in
-            session.isPaused = showing
+        .onChange(of: confirmExit || scenePhase == .background) { _, paused in
+            session.setPaused(paused)
         }
-        .animation(.spring(duration: 0.4), value: session.outcome)
-        // Alerta y no confirmationDialog: con el Duo abierto (ancho regular) el diálogo se vuelve un
-        // popover sin el botón "Seguir jugando" y anclado lejos de la X.
-        .alert("¿Salir de la partida?", isPresented: $confirmExit) {
-            Button("Salir", role: .destructive) { dismiss() }
-            Button("Seguir jugando", role: .cancel) {}
-        } message: {
-            Text("La ronda actual no se guardará.")
-        }
+        .animation(.linear(duration: 0.14), value: session.outcome)
+        .arcadeDialog(
+            "¿Salir de la partida?", isPresented: $confirmExit, message: "La ronda actual no se guardará.",
+            confirm: "Salir", cancel: "Seguir"
+        ) { exit() }
+        .scanlines()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+    }
+
+    private func exit() {
+        session.abandon()
+        dismiss()
     }
 
     private var closeButton: some View {
         Button {
             confirmExit = true
         } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
+            Text("X")
+                .font(Arcade.font(20))
+                .foregroundStyle(.white)
                 .frame(width: 36, height: 36)
-                .background(.ultraThinMaterial, in: Circle())
+                .arcadeFrame(.white)
+                .padding(4)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Salir de la partida")
     }
 
-    private func closeButtonPosition(in size: CGSize) -> CGPoint {
-        switch session.definition.closeButton {
+    /// Centro del botón de salir. Con el teléfono medio doblado se aparta del pliegue.
+    static func closeButtonPosition(_ placement: CloseButtonPlacement, in size: CGSize, fold: CGRect?) -> CGPoint {
+        var center: CGPoint
+        switch placement {
         case .topLeading:
-            return CGPoint(x: 12 + 18, y: 6 + 18)
+            center = CGPoint(x: 12 + 18, y: 6 + 18)
         case .midline:
             // La red/línea central: horizontal si la cancha es alta, vertical si es ancha.
-            return size.height >= size.width
+            center = size.height >= size.width
                 ? CGPoint(x: 6 + 18, y: size.height / 2)
                 : CGPoint(x: size.width / 2, y: 6 + 18)
         }
+        let half: CGFloat = 22
+        if let fold {
+            if fold.isVerticalFold, abs(center.x - fold.midX) < half + fold.width / 2 {
+                center.x = fold.maxX + half + 4
+            } else if !fold.isVerticalFold, abs(center.y - fold.midY) < half + fold.height / 2 {
+                center.y = fold.maxY + half + 4
+            }
+        }
+        return center
     }
 }
 
@@ -81,7 +100,7 @@ struct ResultOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
+            Color.black.opacity(0.7).ignoresSafeArea()
 
             VStack(spacing: 20) {
                 header
@@ -97,10 +116,14 @@ struct ResultOverlay: View {
             }
             .padding(24)
             .frame(maxWidth: 380)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.15)))
+            .arcadeFrame(frameColor, lineWidth: 4)
             .padding(24)
         }
+    }
+
+    private var frameColor: Color {
+        if case .win(let index) = outcome { return session.players[index].color }
+        return Arcade.yellow
     }
 
     @ViewBuilder private var header: some View {
@@ -115,14 +138,14 @@ struct ResultOverlay: View {
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.6)
                 Text(session.definition.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(Arcade.font(17))
                     .foregroundStyle(Theme.secondaryText)
             }
         case .draw:
             VStack(spacing: 12) {
-                Image(systemName: "equal.circle.fill")
-                    .font(.system(size: 72))
-                    .foregroundStyle(.white.opacity(0.9))
+                HStack(spacing: 18) {
+                    ForEach(session.players.indices, id: \.self) { PlayerAvatar(player: session.players[$0], size: 66) }
+                }
                 Text("¡Empate!")
                     .font(Theme.titleFont(32))
                     .foregroundStyle(.white)
@@ -130,16 +153,15 @@ struct ResultOverlay: View {
         case .solo(let score, let isRecord):
             VStack(spacing: 10) {
                 if isRecord {
-                    Label("¡Nuevo récord!", systemImage: "crown.fill")
-                        .font(.headline.weight(.heavy))
+                    Text("★ ¡Nuevo récord! ★")
+                        .font(Arcade.font(20))
                         .foregroundStyle(Theme.accent)
                 }
                 Text("\(score)")
                     .font(Theme.titleFont(64))
                     .foregroundStyle(.white)
-                    .contentTransition(.numericText())
                 Text("puntos")
-                    .font(.headline)
+                    .font(Arcade.font(17))
                     .foregroundStyle(Theme.secondaryText)
             }
         }
@@ -158,10 +180,9 @@ struct SeriesScoreView: View {
                     Text("\(session.seriesWins[0]) – \(session.seriesWins[1])")
                         .font(Theme.titleFont(30))
                         .foregroundStyle(.white)
-                        .contentTransition(.numericText())
-                    if session.seriesDraws > 0 {
+                        if session.seriesDraws > 0 {
                         Text("\(session.seriesDraws) empate\(session.seriesDraws == 1 ? "" : "s")")
-                            .font(.caption)
+                            .font(Arcade.font(10))
                             .foregroundStyle(Theme.secondaryText)
                     }
                 }
@@ -179,7 +200,7 @@ struct SeriesScoreView: View {
         return VStack(spacing: 4) {
             PlayerAvatar(player: p, size: 34)
             Text(p.name)
-                .font(.caption.weight(.bold))
+                .font(Arcade.font(13))
                 .foregroundStyle(p.color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

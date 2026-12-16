@@ -25,13 +25,13 @@ struct BloquesView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x2A1660), Color(hex: 0x0E2A5A)]) { total in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.magenta) { total in
             let size = total.soloArcadeDeckHalf
             SoloArcadeControlDeck(size: total) {
                 SoloArcadeDPad(
                     engine: engine,
                     size: size.soloArcadeKeySize(fraction: 0.95, min: 110, max: 190),
-                    tint: Color(hex: 0x4D8BFF),
+                    tint: Arcade.blue,
                     upSymbol: "arrow.down.to.line",
                     upName: "Dejar caer",
                     downName: "Bajar rápido"
@@ -42,7 +42,7 @@ struct BloquesView: View {
                         symbol: "square.on.square",
                         caption: "Guardar",
                         diameter: size.soloArcadeKeySize(fraction: 0.38, min: 44, max: 62),
-                        tint: Color(hex: 0x3DDC84),
+                        tint: Arcade.green,
                         accessibilityName: "Guardar pieza",
                         onPress: { engine.press(.special) }
                     )
@@ -50,7 +50,7 @@ struct BloquesView: View {
                         symbol: "arrow.clockwise",
                         caption: "Girar",
                         diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 88),
-                        tint: Color(hex: 0xB65CFF),
+                        tint: Arcade.magenta,
                         accessibilityName: "Girar",
                         onPress: { engine.press(.action) }
                     )

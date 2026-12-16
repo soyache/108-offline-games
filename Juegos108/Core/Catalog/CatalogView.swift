@@ -1,32 +1,29 @@
 import SwiftUI
 
-/// Pantalla principal: todos los juegos en tarjetas.
+/// Pantalla principal: todos los juegos en cuadros de píxeles.
 struct CatalogView: View {
-    @Environment(ProfileStore.self) private var store
-    @State private var path: [String] = []
+    @Binding var path: [String]
     @State private var activeSession: GameSession?
+    @Environment(ProfileStore.self) private var store
 
-    private let columns = [GridItem(.adaptive(minimum: 158, maximum: 260), spacing: 14)]
+    private let columns = [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 10)]
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 24) {
                     hero
-                    section(.duel, games: GameRegistry.duels)
-                    if GameRegistry.solo.isEmpty {
-                        comingSoon
-                    } else {
-                        section(.solo, games: GameRegistry.solo)
+                    section("Elige un duelo", games: GameRegistry.duels)
+                    if !GameRegistry.solo.isEmpty {
+                        section("Un jugador", games: GameRegistry.solo)
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 32)
+                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
             .background(AppBackground())
-            .navigationTitle("108 Juegos")
-            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { gameID in
                 if let definition = GameRegistry.definition(id: gameID) {
                     MatchSetupView(definition: definition) { session in
@@ -37,36 +34,39 @@ struct CatalogView: View {
         }
         .fullScreenCover(item: $activeSession) { session in
             GameHostView(session: session)
-                .environment(store)
         }
+        #if DEBUG
+        .onAppear {
+            if activeSession == nil, path.isEmpty { activeSession = DebugLaunch.session(store: store) }
+        }
+        #endif
     }
 
     private var hero: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("¿Quién gana hoy?")
-                    .font(Theme.titleFont(26))
-                    .foregroundStyle(.white)
-                Text("\(GameRegistry.all.count) juegos offline · \(store.profiles.count) jugadores")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.secondaryText)
-            }
-            Spacer()
-            HStack(spacing: -10) {
-                ForEach(store.profiles.prefix(4)) { profile in
-                    PlayerAvatar(profile: profile, size: 36)
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 18) { heroTitle(size: 50) }
+            HStack(spacing: 12) { heroTitle(size: 40) }
+            HStack(spacing: 10) { heroTitle(size: 33) }
         }
-        .padding(.top, 8)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("108 Juegos")
+        .accessibilityAddTraits(.isHeader)
     }
 
-    private func section(_ mode: GameMode, games: [GameDefinition]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(mode.title)
-                .font(.system(.title2, design: .rounded).weight(.heavy))
+    @ViewBuilder private func heroTitle(size: CGFloat) -> some View {
+        ArcadeTitle("108", size: size).fixedSize()
+        Text("Juegos").font(Arcade.font(size)).foregroundStyle(Arcade.cyan).fixedSize()
+    }
+
+    private func section(_ title: String, games: [GameDefinition]) -> some View {
+        VStack(spacing: 14) {
+            Text(title)
+                .font(Arcade.font(20))
                 .foregroundStyle(.white)
-            LazyVGrid(columns: columns, spacing: 14) {
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(games) { game in
                     Button {
                         Haptics.tap()
@@ -74,83 +74,67 @@ struct CatalogView: View {
                     } label: {
                         GameCard(definition: game)
                     }
-                    .buttonStyle(CardPressStyle())
+                    .buttonStyle(GameTileStyle())
+                    .accessibilityLabel("\(game.title). \(game.tagline)")
                 }
             }
         }
-    }
-
-    private var comingSoon: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(GameMode.solo.title)
-                .font(.system(.title2, design: .rounded).weight(.heavy))
-                .foregroundStyle(.white)
-            Label("Muy pronto: bloques, laberintos, naves, ladrillos y más clásicos.", systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.secondaryText)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardStyle()
-        }
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// Tarjeta de un juego en el catálogo.
+/// Cuadro de un juego en el catálogo.
 struct GameCard: View {
     let definition: GameDefinition
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: definition.symbol)
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                Spacer()
-                if definition.supportsBots {
-                    Image(systemName: "cpu")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .padding(6)
-                        .background(.black.opacity(0.2), in: Circle())
-                        .accessibilityLabel("Se puede jugar contra la computadora")
-                }
-            }
-            Spacer(minLength: 8)
+        VStack(spacing: 8) {
+            GameIcon(definition: definition)
+                .frame(maxWidth: 96)
+                .frame(maxWidth: .infinity)
             Text(definition.title)
-                .font(.system(.title3, design: .rounded).weight(.heavy))
+                .font(Arcade.font(13.3))
                 .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(definition.tagline)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.8))
+                .multilineTextAlignment(.center)
                 .lineLimit(2, reservesSpace: true)
+                .minimumScaleFactor(0.7)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
-        .background(
-            LinearGradient(colors: definition.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(.white.opacity(0.18), lineWidth: 1)
-        )
-        .shadow(color: (definition.colors.first ?? .clear).opacity(0.35), radius: 12, y: 6)
+        .padding(.horizontal, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 }
 
+/// Marco azul que pasa a amarillo y rojo al tocar, como la casilla elegida en una máquina.
+struct GameTileStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .arcadeFrame(configuration.isPressed ? Arcade.yellow : Arcade.blue, lineWidth: 4)
+            .overlay {
+                if configuration.isPressed {
+                    Rectangle().inset(by: -4).strokeBorder(Arcade.red, lineWidth: 4)
+                }
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+/// Para filas y cuadros que se tocan: parpadean en vez de encogerse.
 struct CardPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+            .overlay {
+                if configuration.isPressed {
+                    Rectangle().strokeBorder(Arcade.yellow, lineWidth: 4)
+                }
+            }
+            .contentShape(Rectangle())
     }
 }
 
 #Preview {
-    CatalogView()
+    @Previewable @State var path: [String] = []
+    CatalogView(path: $path)
         .environment(ProfileStore.preview())
         .preferredColorScheme(.dark)
 }

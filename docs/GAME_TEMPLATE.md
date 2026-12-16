@@ -1,5 +1,7 @@
 # Plantilla: juego nuevo
 
+Antes de dibujar, lee `docs/ARCADE_80.md`: todos los juegos siguen la línea Arcade 80.
+
 Copia esto en `Juegos108/Games/MiJuego/` (cambia `MiJuego` por el nombre real) y agrega
 `MiJuegoModule.definition,` a `Core/Catalog/GameRegistry.swift` en orden alfabético.
 
@@ -51,7 +53,7 @@ final class MiJuegoGame {
     }
 
     private func endMoveOrFinish() {
-        // if gana { isOver = true; Task { try? await Task.sleep(for: .milliseconds(900)); session.finish(winner: current) } }
+        // if gana { isOver = true; Task { guard await session.wait(.milliseconds(900)) else { return }; session.finish(winner: current) } }
         current = 1 - current
         runBotIfNeeded()
     }
@@ -59,7 +61,7 @@ final class MiJuegoGame {
     private func runBotIfNeeded() {
         guard !isOver, let difficulty = session.players[current].botDifficulty else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(600))
+            guard await session.wait(.milliseconds(600)) else { return }
             // elegir jugada según `difficulty` (.easy / .medium / .hard) y aplicarla
             _ = difficulty
             endMoveOrFinish()

@@ -69,7 +69,7 @@ final class PenaltiesGame {
 
     private func schedule(_ action: @escaping @MainActor () -> Void) {
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 600...1200)))
+            guard await session.wait(.milliseconds(Int.random(in: 600...1200))) else { return }
             guard phase == .choosing else { return }
             action()
             resolveIfReady()
@@ -85,19 +85,19 @@ final class PenaltiesGame {
         phase = .kicking
         Haptics.hit()
         Task {
-            try? await Task.sleep(for: .milliseconds(250))
+            guard await session.wait(.milliseconds(250)) else { return }
             withAnimation(.easeOut(duration: 0.55)) { kickProgress = 1 }
-            try? await Task.sleep(for: .milliseconds(650))
+            guard await session.wait(.milliseconds(650)) else { return }
             shootout.record(goal: result.isGoal)
-            withAnimation(.spring(duration: 0.35)) { phase = .result(result) }
+            withAnimation(.linear(duration: 0.14)) { phase = .result(result) }
             if result.isGoal { Haptics.thud() } else { Haptics.selection() }
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             if let w = shootout.winner {
                 phase = .over
                 session.finish(winner: w, scores: shootout.goals)
                 return
             }
-            withAnimation(.spring(duration: 0.3)) {
+            withAnimation(.linear(duration: 0.14)) {
                 self.shot = nil
                 self.dive = nil
                 kickProgress = 0
@@ -143,17 +143,17 @@ private struct PenaltiesPanel: View {
                 if game.phase == .choosing && !game.hasChosen(player) && me.isHuman {
                     VStack(spacing: 6) {
                         Text(isKicker ? "Patea: ¿a dónde tiras?" : "Atajas: ¿a dónde te lanzas?")
-                            .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                            .font(Arcade.font(13))
                             .foregroundStyle(.white)
                         PenaltiesGoalPicker(color: me.color, mirrored: !isKicker) { zone in
                             game.choose(zone, by: player)
                         }
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                    .transition(.identity)
                 } else {
-                    Label(statusText, systemImage: statusSymbol)
-                        .font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundStyle(.white.opacity(0.85))
+                    ArcadeLabel(statusText, systemImage: statusSymbol)
+                        .font(Arcade.font(13))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -161,34 +161,46 @@ private struct PenaltiesPanel: View {
         }
         .padding(12)
         .frame(maxWidth: 520, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(me.color.opacity(game.phase == .choosing && !game.hasChosen(player) ? 0.16 : 0.07))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(me.color.opacity(0.5), lineWidth: 1.5))
+        .arcadeFrame(game.phase == .choosing && !game.hasChosen(player) ? me.color : Arcade.darkGray, lineWidth: 4)
         .frame(maxWidth: .infinity)
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            PlayerAvatar(player: me, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(me.name)
-                    .font(.system(.headline, design: .rounded).weight(.heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(isKicker ? "Patea" : "Portero")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(me.color)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                identity
+                Spacer(minLength: 4)
+                tally
             }
-            Spacer(minLength: 4)
-            PenaltiesKickDots(kicks: game.shootout.kicks[player], color: me.color)
-            Text("\(game.shootout.goals[player])")
-                .font(Theme.titleFont(26))
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .animation(.spring, value: game.shootout.goals[player])
+            .frame(idealWidth: 260, maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { identity }
+                HStack(spacing: 8) { tally }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    @ViewBuilder private var identity: some View {
+        PlayerAvatar(player: me, size: 34)
+        VStack(alignment: .leading, spacing: 1) {
+            Text(me.name)
+                .font(Arcade.font(17))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(isKicker ? "Patea" : "Portero")
+                .font(Arcade.font(10))
+                .foregroundStyle(me.color)
+        }
+    }
+
+    @ViewBuilder private var tally: some View {
+        PenaltiesKickDots(kicks: game.shootout.kicks[player], color: me.color)
+        Text("\(game.shootout.goals[player])")
+            .font(Theme.titleFont(26))
+            .foregroundStyle(.white)
+            .fixedSize()
     }
 
     private var statusText: String {
@@ -228,11 +240,10 @@ private struct PenaltiesKickDots: View {
             ForEach(0..<slots, id: \.self) { k in
                 Group {
                     if k < kicks.count {
-                        Image(systemName: kicks[k] ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(kicks[k] ? Color(hex: 0x3DDC84) : Color(hex: 0xFF4D5E))
+                        ArcadeSymbol(systemName: kicks[k] ? "checkmark" : "xmark")
+                            .foregroundStyle(kicks[k] ? Arcade.green : Arcade.red)
                     } else {
-                        Image(systemName: "circle")
-                            .foregroundStyle(.white.opacity(0.3))
+                        Rectangle().strokeBorder(Arcade.gray, lineWidth: 2).frame(width: 11, height: 11)
                     }
                 }
                 .font(.system(size: 13, weight: .bold))
@@ -263,7 +274,7 @@ private struct PenaltiesGoalPicker: View {
                     while x <= size.width { net.move(to: CGPoint(x: x, y: 0)); net.addLine(to: CGPoint(x: x, y: size.height)); x += step }
                     var y: CGFloat = 0
                     while y <= size.height { net.move(to: CGPoint(x: 0, y: y)); net.addLine(to: CGPoint(x: size.width, y: y)); y += step }
-                    ctx.stroke(net, with: .color(.white.opacity(0.12)), lineWidth: 1)
+                    ctx.stroke(net, with: .color(Arcade.darkGray), lineWidth: 2)
                 }
                 ForEach(0..<6, id: \.self) { cell in
                     let col = cell % 3, row = cell / 3
@@ -271,10 +282,10 @@ private struct PenaltiesGoalPicker: View {
                         let zoneCol = mirrored ? 2 - col : col
                         onPick(PenaltyZone(column: zoneCol, row: row))
                     } label: {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(color.opacity(0.18))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(color.opacity(0.6), lineWidth: 1.5))
-                            .overlay(Image(systemName: "scope").font(.system(size: min(cellW, cellH) * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
+                        Rectangle()
+                            .fill(color.opacity(0.25))
+                            .overlay(Rectangle().strokeBorder(color, lineWidth: 3))
+                            .overlay(ArcadeSymbol(systemName: "scope").font(.system(size: min(cellW, cellH) * 0.32, weight: .bold)).foregroundStyle(.white.opacity(0.7)))
                             .padding(4)
                     }
                     .buttonStyle(CardPressStyle())
@@ -287,7 +298,7 @@ private struct PenaltiesGoalPicker: View {
             .overlay(
                 // Postes y travesaño
                 PenaltiesGoalFrame()
-                    .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .square, lineJoin: .miter))
                     .allowsHitTesting(false)
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -326,10 +337,11 @@ private struct PenaltiesScene: View {
             let facingTop = wide && game.kicker == 1
             ZStack {
                 Canvas { ctx, s in draw(ctx, size: s) }
+                    .pixelated(3)
                 resultBanner
             }
             .rotationEffect(.degrees(facingTop ? 180 : 0))
-            .animation(.spring(duration: 0.4), value: facingTop)
+            
         }
         .padding(6)
         .accessibilityElement()
@@ -341,8 +353,7 @@ private struct PenaltiesScene: View {
             Text(r == .goal ? "¡GOOOL!" : (r == .saved ? "¡ATAJADA!" : "¡AFUERA!"))
                 .font(Theme.titleFont(34))
                 .foregroundStyle(r == .goal ? Theme.accent : .white)
-                .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
-                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                .transition(.identity)
         }
     }
 
@@ -353,13 +364,13 @@ private struct PenaltiesScene: View {
 
     private func draw(_ ctx: GraphicsContext, size: CGSize) {
         let full = CGRect(origin: .zero, size: size)
-        ctx.fill(Path(roundedRect: full, cornerRadius: 22), with: .linearGradient(
-            Gradient(colors: [Color(hex: 0x0B3D2E), Color(hex: 0x14804A)]),
-            startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+        ctx.fill(Path(full), with: .color(Arcade.darkGreen))
+        // Cielo negro detrás del arco
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: size.height * 0.12 + min(size.width * 0.78, size.height * 1.5) / 2.6)), with: .color(.black))
         // Franjas de pasto
         for k in 0..<8 where k % 2 == 0 {
             let y = size.height * (0.45 + CGFloat(k) * 0.07)
-            ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height * 0.07)), with: .color(.white.opacity(0.04)))
+            ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: size.height * 0.07)), with: .color(Arcade.green))
         }
 
         // Arco
@@ -367,22 +378,22 @@ private struct PenaltiesScene: View {
         let goalH = goalW / 2.6
         let goal = CGRect(x: (size.width - goalW) / 2, y: size.height * 0.12, width: goalW, height: goalH)
         var net = Path()
-        let step = max(6, goalW / 28)
+        let step = max(12, goalW / 20)
         var x = goal.minX
         while x <= goal.maxX { net.move(to: CGPoint(x: x, y: goal.minY)); net.addLine(to: CGPoint(x: x, y: goal.maxY)); x += step }
         var y = goal.minY
         while y <= goal.maxY { net.move(to: CGPoint(x: goal.minX, y: y)); net.addLine(to: CGPoint(x: goal.maxX, y: y)); y += step }
-        ctx.stroke(net, with: .color(.white.opacity(0.18)), lineWidth: 1)
+        ctx.stroke(net, with: .color(Arcade.gray), lineWidth: 1.5)
         // Línea de gol y área chica
         var line = Path()
         line.move(to: CGPoint(x: 0, y: goal.maxY)); line.addLine(to: CGPoint(x: size.width, y: goal.maxY))
-        ctx.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 2)
+        ctx.stroke(line, with: .color(.white), lineWidth: 3)
         var frame = Path()
         frame.move(to: CGPoint(x: goal.minX, y: goal.maxY))
         frame.addLine(to: CGPoint(x: goal.minX, y: goal.minY))
         frame.addLine(to: CGPoint(x: goal.maxX, y: goal.minY))
         frame.addLine(to: CGPoint(x: goal.maxX, y: goal.maxY))
-        ctx.stroke(frame, with: .color(.white), style: StrokeStyle(lineWidth: max(4, goalW * 0.018), lineCap: .round, lineJoin: .round))
+        ctx.stroke(frame, with: .color(.white), style: StrokeStyle(lineWidth: max(4, goalW * 0.018), lineCap: .square, lineJoin: .miter))
 
         let t = game.kickProgress
         let keeperColor = game.session.players[game.keeper].color
@@ -417,8 +428,8 @@ private struct PenaltiesScene: View {
             }
         }
         let bp = CGPoint(x: spot.x + (target.x - spot.x) * t, y: spot.y + (target.y - spot.y) * t)
-        let r = max(7, goalH * (0.13 - 0.05 * t))
-        ctx.fill(Path(ellipseIn: CGRect(x: bp.x - r, y: bp.y + r * 0.6, width: r * 2, height: r * 0.7)), with: .color(.black.opacity(0.25)))
+        let r = max(9, goalH * (0.15 - 0.05 * t))
+        ctx.fill(Path(ellipseIn: CGRect(x: bp.x - r, y: bp.y + r * 0.6, width: r * 2, height: r * 0.7)), with: .color(.black))
         var ball = ctx
         ball.translateBy(x: bp.x, y: bp.y)
         ball.rotate(by: .degrees(Double(t) * 540))
@@ -440,13 +451,13 @@ private struct PenaltiesScene: View {
         arms.addLine(to: CGPoint(x: -h * 0.15, y: -h * 0.12))
         arms.addLine(to: CGPoint(x: h * 0.15, y: -h * 0.12))
         arms.addLine(to: CGPoint(x: h * 0.42, y: -h * 0.42))
-        c.stroke(arms, with: .color(color), style: StrokeStyle(lineWidth: h * 0.1, lineCap: .round, lineJoin: .round))
+        c.stroke(arms, with: .color(color), style: StrokeStyle(lineWidth: h * 0.1, lineCap: .square, lineJoin: .miter))
         // Piernas
         var legs = Path()
         legs.move(to: CGPoint(x: -h * 0.09, y: h * 0.28)); legs.addLine(to: CGPoint(x: -h * 0.16, y: h * 0.55))
         legs.move(to: CGPoint(x: h * 0.09, y: h * 0.28)); legs.addLine(to: CGPoint(x: h * 0.16, y: h * 0.55))
-        c.stroke(legs, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: h * 0.09, lineCap: .round))
-        c.fill(Path(roundedRect: body, cornerRadius: h * 0.08), with: .color(color))
+        c.stroke(legs, with: .color(.white), style: StrokeStyle(lineWidth: h * 0.09, lineCap: .square))
+        c.fill(Path(body), with: .color(color))
         // Guantes
         for gx in [-h * 0.42, h * 0.42] {
             c.fill(Path(ellipseIn: CGRect(x: gx - h * 0.07, y: -h * 0.49, width: h * 0.14, height: h * 0.14)), with: .color(.white))

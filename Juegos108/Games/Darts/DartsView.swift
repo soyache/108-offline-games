@@ -80,7 +80,7 @@ final class DartsGame {
             let winner = current
             let scores = remaining
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finish(winner: winner, scores: scores)
             }
         } else {
@@ -97,7 +97,7 @@ final class DartsGame {
     private func endTurn() {
         busy = true
         Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await session.wait(.milliseconds(1400)) else { return }
             guard !isOver else { return }
             turnDarts.removeAll()
             let next = (current + 1) % session.players.count
@@ -121,7 +121,7 @@ final class DartsGame {
         let scores = remaining
         message = "Se acabaron las rondas"
         Task {
-            try? await Task.sleep(for: .milliseconds(900))
+            guard await session.wait(.milliseconds(900)) else { return }
             if scores[0] == scores[1] {
                 session.finishDraw(scores: scores)
             } else {
@@ -136,16 +136,16 @@ final class DartsGame {
         let me = current
         let dartIndex = turnDarts.count
         Task {
-            try? await Task.sleep(for: .milliseconds(650))
+            guard await session.wait(.milliseconds(650)) else { return }
             guard !isOver, current == me, turnDarts.count == dartIndex else { return }
             let target = DartsAI.target(remaining: remaining[me], difficulty: difficulty)
             withAnimation(.easeInOut(duration: 0.55)) { botAim = target }
-            try? await Task.sleep(for: .milliseconds(700))
+            guard await session.wait(.milliseconds(700)) else { return }
             guard !isOver, current == me else { return }
             botAim = nil
             busy = false
             // `land` vuelve a llamar a runBotIfNeeded para el siguiente dardo.
-            withAnimation(.spring(duration: 0.25)) {
+            withAnimation(.linear(duration: 0.14)) {
                 land(DartsAI.scatter(target, sigma: DartsAI.spread(difficulty)))
             }
         }
@@ -202,11 +202,16 @@ struct DartboardView: View {
                 Canvas { ctx, _ in
                     DartboardRenderer.draw(ctx, center: center, radius: radius)
                 }
+                .pixelated(3)
+                .allowsHitTesting(false)
+                Canvas { ctx, _ in
+                    DartboardRenderer.drawNumbers(ctx, center: center, radius: radius)
+                }
 
                 ForEach(game.turnDarts) { dart in
                     DartMarker(color: game.session.players[dart.player].color, label: dart.hit.label)
                         .position(screen(dart.position, center, radius))
-                        .transition(.scale(scale: 2.5).combined(with: .opacity))
+                        .transition(.identity)
                 }
 
                 if let botAim = game.botAim {
@@ -237,12 +242,12 @@ struct DartboardView: View {
                     .onEnded { _ in
                         defer { fingerAim = nil }
                         guard game.canHumanThrow, let aim = currentAim(at: .now) else { return }
-                        withAnimation(.spring(duration: 0.25)) {
+                        withAnimation(.linear(duration: 0.14)) {
                             game.humanThrow(at: aim)
                         }
                     }
             )
-            .animation(.spring(duration: 0.25), value: game.turnDarts)
+            .animation(.linear(duration: 0.14), value: game.turnDarts)
         }
         .accessibilityElement()
         .accessibilityLabel("Diana. Mantén el dedo para apuntar y suelta para lanzar.")
@@ -268,13 +273,12 @@ struct Reticle: View {
 
     var body: some View {
         ZStack {
-            Circle().strokeBorder(.white, lineWidth: 2)
-            Circle().strokeBorder(color, lineWidth: 1).padding(3)
-            Rectangle().fill(.white).frame(width: 1.5, height: 30)
-            Rectangle().fill(.white).frame(width: 30, height: 1.5)
+            Rectangle().strokeBorder(.black, lineWidth: 8)
+            Rectangle().strokeBorder(color, lineWidth: 4).padding(2)
+            Rectangle().fill(.black).frame(width: 8, height: 8)
+            Rectangle().fill(Arcade.cyan).frame(width: 4, height: 4)
         }
-        .frame(width: 30, height: 30)
-        .shadow(color: .black.opacity(0.6), radius: 3)
+        .frame(width: 40, height: 40)
         .allowsHitTesting(false)
     }
 }
@@ -285,18 +289,17 @@ struct DartMarker: View {
 
     var body: some View {
         ZStack {
-            Circle()
+            Rectangle()
                 .fill(color)
-                .frame(width: 14, height: 14)
-                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
+                .frame(width: 15, height: 15)
+                .overlay(Rectangle().strokeBorder(.black, lineWidth: 3))
             Text(label)
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .font(Arcade.font(13))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)
-                .background(color.opacity(0.9), in: Capsule())
-                .offset(y: -17)
+                .background(.black, in: Rectangle())
+                .offset(y: -19)
         }
         .allowsHitTesting(false)
     }
@@ -304,10 +307,10 @@ struct DartMarker: View {
 
 /// Dibuja la diana clásica (negro/crema, rojo/verde).
 enum DartboardRenderer {
-    static let black = Color(hex: 0x1B1B1B)
-    static let cream = Color(hex: 0xF1E3C6)
-    static let red = Color(hex: 0xD3302F)
-    static let green = Color(hex: 0x1C8A4B)
+    static let black = Color.black
+    static let cream = Color.white
+    static let red = Arcade.red
+    static let green = Arcade.green
 
     static func draw(_ ctx: GraphicsContext, center c: CGPoint, radius R: CGFloat) {
         func pt(_ deg: Double, _ r: CGFloat) -> CGPoint {
@@ -332,12 +335,8 @@ enum DartboardRenderer {
             return p
         }
 
-        // Marco exterior con sombra
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: .black.opacity(0.6), radius: R * 0.08, y: R * 0.03))
-            layer.fill(circle(1.28), with: .color(Color(hex: 0x111111)))
-        }
-        ctx.stroke(circle(1.28), with: .color(Color(hex: 0x3A3A3A)), lineWidth: max(2, R * 0.015))
+        ctx.fill(circle(1.28), with: .color(.black))
+        ctx.stroke(circle(1.27), with: .color(Arcade.blue), lineWidth: 6)
 
         for i in 0..<20 {
             let even = i % 2 == 0
@@ -352,8 +351,8 @@ enum DartboardRenderer {
         ctx.fill(circle(DartsBoard.bullRadius), with: .color(red))
 
         // Alambres
-        let wire = GraphicsContext.Shading.color(Color(hex: 0xC9C9C9).opacity(0.7))
-        let wireWidth = max(0.8, R * 0.006)
+        let wire = GraphicsContext.Shading.color(Arcade.darkGray)
+        let wireWidth: CGFloat = 2
         for r in [1, DartsBoard.doubleInner, DartsBoard.tripleOuter, DartsBoard.tripleInner, DartsBoard.outerBullRadius, DartsBoard.bullRadius] {
             ctx.stroke(circle(r), with: wire, lineWidth: wireWidth)
         }
@@ -365,11 +364,18 @@ enum DartboardRenderer {
         }
         ctx.stroke(spokes, with: wire, lineWidth: wireWidth)
 
-        // Números
+    }
+
+    /// Números alrededor de la diana (van nítidos).
+    static func drawNumbers(_ ctx: GraphicsContext, center c: CGPoint, radius R: CGFloat) {
+        func pt(_ deg: Double, _ r: CGFloat) -> CGPoint {
+            let p = DartsBoard.polar(deg, r * R)
+            return CGPoint(x: c.x + p.x, y: c.y + p.y)
+        }
         for (i, n) in DartsBoard.numbers.enumerated() {
             ctx.draw(
                 Text("\(n)")
-                    .font(.system(size: R * 0.13, weight: .heavy, design: .rounded))
+                    .font(Arcade.font(R * 0.13))
                     .foregroundStyle(.white),
                 at: pt(Double(i) * 18, 1.14)
             )

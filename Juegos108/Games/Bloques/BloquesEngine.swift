@@ -38,13 +38,13 @@ enum BloquesKind: Int, CaseIterable {
 
     var color: Color {
         switch self {
-        case .i: Color(hex: 0x38D6FF)
-        case .o: Color(hex: 0xFFD23F)
-        case .t: Color(hex: 0xB65CFF)
-        case .s: Color(hex: 0x3DDC84)
-        case .z: Color(hex: 0xFF4D5E)
-        case .j: Color(hex: 0x4D8BFF)
-        case .l: Color(hex: 0xFF8A3D)
+        case .i: Arcade.cyan
+        case .o: Arcade.yellow
+        case .t: Arcade.magenta
+        case .s: Arcade.green
+        case .z: Arcade.red
+        case .j: Arcade.blue
+        case .l: Arcade.orange
         }
     }
 }
@@ -406,24 +406,15 @@ final class BloquesEngine: SoloArcadeEngine {
         let boardRect = CGRect(x: 0, y: 0, width: cell * CGFloat(Self.columns), height: cell * CGFloat(Self.visibleRows))
 
         // Fondo
-        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Color(hex: 0x0A0E26)))
-        ctx.fill(
-            Path(boardRect),
-            with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x121A44), Color(hex: 0x0B0F2C)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: boardRect.maxY)
-            )
-        )
+        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(.black))
+        // Un punto en cada cruce de la rejilla.
         var grid = Path()
         for x in 1..<Self.columns {
-            grid.move(to: CGPoint(x: CGFloat(x) * cell, y: 0))
-            grid.addLine(to: CGPoint(x: CGFloat(x) * cell, y: boardRect.maxY))
+            for y in 1..<Self.visibleRows {
+                grid.addRect(CGRect(x: CGFloat(x) * cell - 2, y: CGFloat(y) * cell - 2, width: 4, height: 4))
+            }
         }
-        for y in 1..<Self.visibleRows {
-            grid.move(to: CGPoint(x: 0, y: CGFloat(y) * cell))
-            grid.addLine(to: CGPoint(x: boardRect.maxX, y: CGFloat(y) * cell))
-        }
-        ctx.stroke(grid, with: .color(.white.opacity(0.05)), lineWidth: 1)
+        ctx.fill(grid, with: .color(Arcade.blue))
 
         // Tablero
         let flashing = Set(clearingRows)
@@ -432,10 +423,9 @@ final class BloquesEngine: SoloArcadeEngine {
                 guard let kind = board[y][x] else { continue }
                 let rect = cellRect(x, y)
                 if flashing.contains(y) {
-                    let t = max(0, clearTimer / 0.28)
-                    drawBlock(ctx, rect, color: .white, alpha: 0.5 + 0.5 * t)
+                    if Int(clearTimer * 16).isMultiple(of: 2) { drawBlock(ctx, rect, color: .white) }
                 } else {
-                    drawBlock(ctx, rect, color: isOver ? Color(hex: 0x5A6080) : kind.color)
+                    drawBlock(ctx, rect, color: isOver ? Arcade.gray : kind.color)
                 }
             }
         }
@@ -445,19 +435,18 @@ final class BloquesEngine: SoloArcadeEngine {
             let ghost = current.moved(0, dropDistance(current))
             for c in ghost.cells where c.y >= Self.hiddenRows {
                 let r = cellRect(c.x, c.y).insetBy(dx: 2, dy: 2)
-                ctx.stroke(Path(roundedRect: r, cornerRadius: 5), with: .color(current.kind.color.opacity(0.45)), lineWidth: 2)
+                ctx.stroke(Path(r), with: .color(current.kind.color), lineWidth: 2)
             }
             for c in current.cells where c.y >= Self.hiddenRows {
                 drawBlock(ctx, cellRect(c.x, c.y), color: current.kind.color)
             }
         }
 
-        ctx.stroke(Path(boardRect.insetBy(dx: 1, dy: 1)), with: .color(.white.opacity(0.18)), lineWidth: 2)
+        ctx.fill(Path(CGRect(x: boardRect.maxX, y: 0, width: 3, height: boardRect.maxY)), with: .color(Arcade.magenta))
 
         // Panel: siguientes y guardada
         let px = boardRect.maxX + 12
         let pw = Self.panelWidth - 20
-        label(ctx, "SIGUE", at: CGPoint(x: px + pw / 2, y: 18))
         let queueBoxes: [(CGRect, CGFloat)] = [
             (CGRect(x: px, y: 32, width: pw, height: 80), 22),
             (CGRect(x: px, y: 120, width: pw, height: 64), 16),
@@ -465,27 +454,30 @@ final class BloquesEngine: SoloArcadeEngine {
         ]
         for (k, kind) in queue.prefix(3).enumerated() {
             let (box, size) = queueBoxes[k]
-            if k == 0 { ctx.fill(Path(roundedRect: box, cornerRadius: 12), with: .color(.white.opacity(0.05))) }
+            if k == 0 { ctx.stroke(Path(box), with: .color(Arcade.darkGray), lineWidth: 3) }
             drawMini(ctx, kind, in: box, cell: size, alpha: k == 0 ? 1 : 0.65)
         }
-        label(ctx, "GUARDADA", at: CGPoint(x: px + pw / 2, y: 300))
         let holdBox = CGRect(x: px, y: 314, width: pw, height: 80)
-        ctx.fill(Path(roundedRect: holdBox, cornerRadius: 12), with: .color(.white.opacity(0.05)))
+        ctx.stroke(Path(holdBox), with: .color(Arcade.darkGray), lineWidth: 3)
         if let holdKind {
             drawMini(ctx, holdKind, in: holdBox, cell: 20, alpha: holdUsed ? 0.4 : 1)
-        } else {
-            ctx.draw(
-                Text("Desliza ↑").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.3)),
-                at: CGPoint(x: holdBox.midX, y: holdBox.midY)
-            )
+        }
+    }
+
+    func drawText(_ ctx: GraphicsContext) {
+        let boardRect = CGRect(x: 0, y: 0, width: Self.cell * CGFloat(Self.columns), height: Self.cell * CGFloat(Self.visibleRows))
+        let x = boardRect.maxX + 12 + (Self.panelWidth - 20) / 2
+        ctx.arcadeText("Sigue", size: 13, color: Arcade.cyan, at: CGPoint(x: x, y: 18))
+        ctx.arcadeText("Guardada", size: 13, color: Arcade.cyan, at: CGPoint(x: x, y: 300))
+        if holdKind == nil {
+            ctx.arcadeText("Desliza ↑", size: 13, color: Arcade.gray, at: CGPoint(x: x, y: 354))
         }
 
-        // Rótulos
         if let banner, time < banner.until {
             SoloArcadeDraw.banner(
                 ctx, at: CGPoint(x: boardRect.midX, y: boardRect.midY - 30),
                 title: banner.text, size: isOver ? 34 : 30,
-                color: isOver ? Color(hex: 0xFF4D5E) : Theme.accent
+                color: isOver ? Arcade.red : Theme.accent
             )
         }
     }
@@ -494,26 +486,11 @@ final class BloquesEngine: SoloArcadeEngine {
         CGRect(x: CGFloat(x) * Self.cell, y: CGFloat(y - Self.hiddenRows) * Self.cell, width: Self.cell, height: Self.cell)
     }
 
-    private func label(_ ctx: GraphicsContext, _ text: String, at p: CGPoint) {
-        ctx.draw(
-            Text(text).font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(0.55)),
-            at: p
-        )
-    }
-
     private func drawBlock(_ ctx: GraphicsContext, _ rect: CGRect, color: Color, alpha: Double = 1) {
         let r = rect.insetBy(dx: 1.5, dy: 1.5)
-        let path = Path(roundedRect: r, cornerRadius: 6)
-        ctx.fill(
-            path,
-            with: .linearGradient(
-                Gradient(colors: [color.opacity(alpha), color.opacity(alpha * 0.72)]),
-                startPoint: CGPoint(x: r.minX, y: r.minY), endPoint: CGPoint(x: r.maxX, y: r.maxY)
-            )
-        )
-        let shine = Path(roundedRect: CGRect(x: r.minX + 4, y: r.minY + 3, width: r.width - 8, height: r.height * 0.28), cornerRadius: 3)
-        ctx.fill(shine, with: .color(.white.opacity(0.28 * alpha)))
-        ctx.stroke(path, with: .color(.black.opacity(0.25 * alpha)), lineWidth: 1)
+        ctx.fill(Path(r), with: .color(color.opacity(alpha)))
+        ctx.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width, height: 4)), with: .color(.white.opacity(0.6 * alpha)))
+        ctx.fill(Path(CGRect(x: r.minX, y: r.maxY - 4, width: r.width, height: 4)), with: .color(.black.opacity(0.45 * alpha)))
     }
 
     private func drawMini(_ ctx: GraphicsContext, _ kind: BloquesKind, in box: CGRect, cell: CGFloat, alpha: Double) {

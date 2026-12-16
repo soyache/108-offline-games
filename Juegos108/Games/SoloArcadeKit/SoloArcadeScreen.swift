@@ -36,7 +36,7 @@ struct SoloArcadeLayoutPlan: Equatable {
     var hudVertical = false
 
     /// Espacio libre arriba a la izquierda para el botón de salir de `GameHostView`.
-    static let exitButtonSpace: CGFloat = 52
+    static let exitButtonSpace: CGFloat = 66
     static let hudStripHeight: CGFloat = 50
 
     init(size: CGSize, fold: CGRect?) {
@@ -88,19 +88,19 @@ struct SoloArcadeLayoutPlan: Equatable {
 struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
     let session: GameSession
     let engine: Engine
-    /// Colores del marco de la cancha.
-    var frameColors: [Color]
+    /// Color del marco de la cancha.
+    var frameColor: Color
     var controls: (CGSize) -> Controls
 
     init(
         session: GameSession,
         engine: Engine,
-        frameColors: [Color] = [Color(hex: 0x0B1030), Color(hex: 0x141A44)],
+        frameColor: Color = Arcade.blue,
         @ViewBuilder controls: @escaping (CGSize) -> Controls
     ) {
         self.session = session
         self.engine = engine
-        self.frameColors = frameColors
+        self.frameColor = frameColor
         self.controls = controls
     }
 
@@ -130,7 +130,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
                     .allowsHitTesting(running)
                     .opacity(paused ? 0.5 : 1)
             }
-            .animation(.smooth(duration: 0.35), value: plan)
+            .animation(.linear(duration: 0.14), value: plan)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { paused = true }
@@ -141,23 +141,22 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
 
     private var field: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
-            Canvas { ctx, size in
-                let dt = clock.delta(now: timeline.date, paused: !running)
-                if dt > 0 { engine.update(dt: dt) }
-                reportIfOver()
-
-                let rect = SoloArcadeFit.rect(engine.fieldSize, in: size)
-                guard rect.width > 0 else { return }
-                let frame = Path(roundedRect: rect.insetBy(dx: -4, dy: -4), cornerRadius: 18)
-                ctx.fill(frame, with: .linearGradient(Gradient(colors: frameColors), startPoint: rect.origin, endPoint: CGPoint(x: rect.maxX, y: rect.maxY)))
-
-                var c = ctx
-                c.clip(to: Path(roundedRect: rect, cornerRadius: 14))
-                c.translateBy(x: rect.minX, y: rect.minY)
-                c.scaleBy(x: rect.width / engine.fieldSize.width, y: rect.height / engine.fieldSize.height)
-                engine.draw(c)
-
-                ctx.stroke(frame, with: .color(.white.opacity(0.16)), lineWidth: 2)
+            ZStack {
+                // Las figuras van en píxeles gordos; los textos, nítidos encima.
+                Canvas { [date = timeline.date] ctx, size in
+                    let dt = clock.delta(now: date, paused: !running)
+                    if dt > 0 { engine.update(dt: dt) }
+                    reportIfOver()
+                    guard let (c, rect) = fieldContext(ctx, size: size) else { return }
+                    engine.draw(c)
+                    ctx.stroke(Path(rect.insetBy(dx: -2, dy: -2)), with: .color(frameColor), lineWidth: 4)
+                }
+                .pixelated(3)
+                .allowsHitTesting(false)
+                Canvas { [date = timeline.date] ctx, size in
+                    _ = date
+                    if let (c, _) = fieldContext(ctx, size: size) { engine.drawText(c) }
+                }
             }
         }
         .overlay {
@@ -177,25 +176,40 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
         .accessibilityValue("\(engine.score) puntos")
     }
 
+    /// La cancha dentro de su espacio, dejando lugar para el marco.
+    private func fieldRect(_ size: CGSize) -> CGRect {
+        SoloArcadeFit.rect(engine.fieldSize, in: CGSize(width: size.width - 8, height: size.height - 8)).offsetBy(dx: 4, dy: 4)
+    }
+
+    /// Contexto recortado y escalado a las coordenadas lógicas del motor.
+    private func fieldContext(_ ctx: GraphicsContext, size: CGSize) -> (GraphicsContext, CGRect)? {
+        let rect = fieldRect(size)
+        guard rect.width > 0 else { return nil }
+        var c = ctx
+        c.clip(to: Path(rect))
+        c.translateBy(x: rect.minX, y: rect.minY)
+        c.scaleBy(x: rect.width / engine.fieldSize.width, y: rect.height / engine.fieldSize.height)
+        return (c, rect)
+    }
+
     private var pauseOverlay: some View {
         Button {
             Haptics.tap()
             paused = false
         } label: {
             VStack(spacing: 10) {
-                Image(systemName: "play.circle.fill")
+                ArcadeSymbol(systemName: "play.fill")
                     .font(.system(size: 64, weight: .bold))
                     .foregroundStyle(Theme.accent)
-                    .shadow(color: Theme.accent.opacity(0.6), radius: 14)
                 Text("Pausa")
                     .font(Theme.titleFont(28))
                     .foregroundStyle(.white)
                 Text("Toca para seguir")
-                    .font(.subheadline.weight(.semibold))
+                    .font(Arcade.font(13))
                     .foregroundStyle(Theme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(.black.opacity(0.8), in: Rectangle())
         }
         .buttonStyle(.plain)
         .transition(.opacity)
@@ -240,7 +254,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
     }
 
     private func aimFraction(_ point: CGPoint, size: CGSize) -> CGFloat {
-        let rect = SoloArcadeFit.rect(engine.fieldSize, in: size)
+        let rect = fieldRect(size)
         guard rect.width > 0 else { return 0.5 }
         return min(1, max(0, (point.x - rect.minX) / rect.width))
     }
@@ -249,7 +263,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
         guard engine.isOver, session.isPlaying, clock.markReported() else { return }
         let finalScore = engine.score
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1300))
+            guard await session.wait(.milliseconds(1300)) else { return }
             session.finishSolo(score: finalScore)
         }
     }
@@ -296,7 +310,7 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .cardStyle(cornerRadius: 18)
+                .arcadeFrame(Arcade.darkGray)
             } else {
                 HStack(spacing: 10) {
                     scoreBlock
@@ -325,7 +339,7 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
             HStack(spacing: 6) {
                 PlayerAvatar(player: player, size: 26)
                 Text(player.name)
-                    .font(.caption.weight(.bold))
+                    .font(Arcade.font(10))
                     .foregroundStyle(player.color)
                     .lineLimit(1)
             }
@@ -335,13 +349,11 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     private var scoreBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("PUNTOS")
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .font(Arcade.font(10))
                 .foregroundStyle(Theme.secondaryText)
             Text("\(engine.score)")
                 .font(Theme.titleFont(vertical ? 34 : 24))
                 .foregroundStyle(.white)
-                .monospacedDigit()
-                .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -350,48 +362,46 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     private func stat(_ item: SoloArcadeHUDItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.title.uppercased())
-                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .font(Arcade.font(10))
                 .foregroundStyle(Theme.secondaryText)
             HStack(spacing: 4) {
                 if let symbol = item.symbol {
-                    Image(systemName: symbol)
-                        .font(.caption.weight(.bold))
+                    ArcadeSymbol(systemName: symbol)
+                        .font(Arcade.font(10))
                         .foregroundStyle(Theme.accent)
                 }
                 Text(item.value)
-                    .font(.system(.headline, design: .rounded).weight(.heavy))
+                    .font(Arcade.font(17))
                     .foregroundStyle(.white)
-                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .arcadeFrame(Arcade.darkGray, lineWidth: 2)
     }
 
     private func compactStat(_ item: SoloArcadeHUDItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(item.title.uppercased())
-                .font(.system(size: 9, weight: .heavy, design: .rounded))
+                .font(Arcade.font(9))
                 .foregroundStyle(Theme.secondaryText)
             HStack(spacing: 3) {
                 if let symbol = item.symbol {
-                    Image(systemName: symbol)
+                    ArcadeSymbol(systemName: symbol)
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Theme.accent)
                 }
                 Text(item.value)
-                    .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                    .font(Arcade.font(13))
                     .foregroundStyle(.white)
-                    .monospacedDigit()
             }
         }
         .fixedSize()
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .arcadeFrame(Arcade.darkGray, lineWidth: 2)
     }
 
     private var pauseButton: some View {
@@ -399,11 +409,11 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
             Haptics.tap()
             paused.toggle()
         } label: {
-            Image(systemName: paused ? "play.fill" : "pause.fill")
+            ArcadeSymbol(systemName: paused ? "play.fill" : "pause.fill")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 36, height: 36)
-                .background(.ultraThinMaterial, in: Circle())
+                .frame(width: 44, height: 44)
+                .arcadeFrame(.white)
         }
         .accessibilityLabel(paused ? "Seguir" : "Pausa")
         .disabled(!session.isPlaying)

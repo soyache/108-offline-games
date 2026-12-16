@@ -68,7 +68,7 @@ final class SudokuGame {
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
     /// Cuántas veces está bien puesto cada número (para apagar los que ya están completos).
@@ -139,7 +139,7 @@ final class SudokuGame {
         let penalty = elapsed(at: .now) * 2 + mistakes * 200 + hintsUsed * 150
         let score = max(100, level.sudokuBase - penalty)
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -149,7 +149,7 @@ final class SudokuGame {
         endDate = .now
         let correct = grid.indices.filter { !isGiven($0) && grid[$0] == solution[$0] }.count
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: correct * 5)
         }
     }
@@ -167,15 +167,13 @@ struct SudokuView: View {
     var body: some View {
         if game.level == nil {
             PuzzleLevelPicker(definition: session.definition, details: { "\($0.sudokuGivens) pistas · 3 errores máximo" }) { level in
-                withAnimation(.spring(duration: 0.35)) { game.choose(level) }
+                withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else if !game.isReady {
             VStack(spacing: 14) {
-                ProgressView()
-                    .controlSize(.large)
-                    .tint(.white)
+                ArcadeThinking(color: Arcade.yellow)
                 Text("Preparando el tablero…")
-                    .font(.headline)
+                    .font(Arcade.font(17))
                     .foregroundStyle(Theme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -194,7 +192,7 @@ struct SudokuView: View {
                         ],
                         message: game.isOver ? (game.won ? "¡Sudoku resuelto!" : "Demasiados errores") : nil
                     ) {
-                        PuzzleActionButton(title: "Notas", symbol: "pencil", isOn: game.notesMode, tint: Color(hex: 0x52C7FF)) {
+                        PuzzleActionButton(title: "Notas", symbol: "pencil", isOn: game.notesMode, tint: Arcade.cyan) {
                             game.notesMode.toggle()
                         }
                         PuzzleActionButton(title: "Borrar", symbol: "delete.left") { game.erase() }
@@ -243,24 +241,23 @@ struct SudokuBoardView: View {
             let side = min(proxy.size.width, proxy.size.height)
             let cell = side / 9
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                Rectangle()
+                    .fill(.black)
                 ForEach(0..<81, id: \.self) { i in
                     cellView(i, size: cell)
                         .offset(x: CGFloat(i % 9) * cell, y: CGFloat(i / 9) * cell)
                 }
                 SudokuGridLines()
-                    .stroke(.white.opacity(0.14), lineWidth: 1)
+                    .stroke(Arcade.darkGray, lineWidth: 1)
                 SudokuGridLines(boxesOnly: true)
-                    .stroke(.white.opacity(0.55), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .stroke(Arcade.cyan, style: StrokeStyle(lineWidth: 3, lineCap: .square))
             }
             .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 2.5))
+            .clipShape(Rectangle())
+            .overlay(Rectangle().strokeBorder(Arcade.cyan, lineWidth: 3))
             .overlay {
-                if game.won { PuzzleBanner(text: "¡Resuelto!", symbol: "checkmark.seal.fill", tint: Color(hex: 0x3DDC97)) }
+                if game.won { PuzzleBanner(text: "¡Resuelto!", symbol: "checkmark.seal.fill", tint: Arcade.green) }
             }
-            .animation(.spring(duration: 0.3), value: game.won)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -273,20 +270,20 @@ struct SudokuBoardView: View {
         let isSelected = sel == i
         let isPeer = sel.map { SudokuEngine.peers[$0].contains(i) } ?? false
         let sameValue = value != 0 && value == selectedValue
-        let background: Color = isSelected ? Color(hex: 0x5E6BFF).opacity(0.75)
-            : sameValue ? Color(hex: 0x5E6BFF).opacity(0.38)
-            : isPeer ? Color.white.opacity(0.07) : .clear
+        let background: Color = isSelected ? Arcade.blue
+            : sameValue ? Arcade.darkBlue
+            : isPeer ? Color(hex: 0x14172E) : .clear
 
         ZStack {
             Rectangle().fill(background)
             if value != 0 {
                 Text("\(value)")
-                    .font(.system(size: size * 0.6, weight: game.isGiven(i) ? .heavy : .semibold, design: .rounded))
+                    .font(Arcade.font(size * 0.6))
                     .foregroundStyle(
-                        game.wrong.contains(i) ? Color(hex: 0xFF5D73)
-                            : game.isGiven(i) ? Color.white : Color(hex: 0x8FD3FF)
+                        game.wrong.contains(i) ? Arcade.red
+                            : game.isGiven(i) ? Color.white : Arcade.cyan
                     )
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .transition(.identity)
             } else if game.notes[i] != 0 {
                 SudokuNotesView(mask: game.notes[i], size: size)
             }
@@ -294,7 +291,7 @@ struct SudokuBoardView: View {
         .frame(width: size, height: size)
         .contentShape(Rectangle())
         .onTapGesture { game.select(i) }
-        .animation(.spring(duration: 0.2), value: value)
+        .animation(.linear(duration: 0.14), value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fila \(i / 9 + 1), columna \(i % 9 + 1): \(value == 0 ? "vacía" : "\(value)")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -311,7 +308,7 @@ struct SudokuNotesView: View {
             ForEach(1...9, id: \.self) { v in
                 if mask & (1 << v) != 0 {
                     Text("\(v)")
-                        .font(.system(size: small * 0.72, weight: .bold, design: .rounded))
+                        .font(Arcade.font(small * 0.72))
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(width: small, height: small)
                         .offset(x: CGFloat((v - 1) % 3) * small, y: CGFloat((v - 1) / 3) * small)
@@ -363,9 +360,9 @@ struct SudokuPad: View {
             Text("\(value)")
                 .font(Theme.titleFont(26))
                 .minimumScaleFactor(0.5)
-                .foregroundStyle(game.notesMode ? Color(hex: 0x52C7FF) : .white)
+                .foregroundStyle(game.notesMode ? Arcade.cyan : .white)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .arcadeFrame(game.notesMode ? Arcade.cyan : Arcade.blue)
         }
         .buttonStyle(CardPressStyle())
         .disabled(done || game.isOver)

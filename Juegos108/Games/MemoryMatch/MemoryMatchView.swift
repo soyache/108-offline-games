@@ -16,24 +16,24 @@ extension PuzzleLevel {
 /// Dibujos de las cartas: SF Symbol + color.
 enum MemoryMatchFaces {
     static let all: [(symbol: String, color: Color)] = [
-        ("star.fill", Color(hex: 0xFFC733)),
-        ("heart.fill", Color(hex: 0xFF5D73)),
-        ("bolt.fill", Color(hex: 0xFFE14D)),
-        ("leaf.fill", Color(hex: 0x3DDC97)),
-        ("moon.fill", Color(hex: 0xB07CFF)),
-        ("flame.fill", Color(hex: 0xFF8A3D)),
-        ("drop.fill", Color(hex: 0x52C7FF)),
-        ("crown.fill", Color(hex: 0xFFB000)),
-        ("gamecontroller.fill", Color(hex: 0x7A8CFF)),
-        ("pawprint.fill", Color(hex: 0xE0A070)),
-        ("music.note", Color(hex: 0xFF7AD9)),
-        ("airplane", Color(hex: 0x4DE3E3)),
-        ("snowflake", Color(hex: 0xBFE9FF)),
-        ("sun.max.fill", Color(hex: 0xFFD84D)),
-        ("fish.fill", Color(hex: 0x5AB0FF)),
-        ("tortoise.fill", Color(hex: 0x7CE0B8)),
-        ("cloud.rain.fill", Color(hex: 0x9AA8FF)),
-        ("balloon.fill", Color(hex: 0xFF6B7A)),
+        ("star.fill", Arcade.yellow),
+        ("heart.fill", Arcade.red),
+        ("bolt.fill", Arcade.yellow),
+        ("leaf.fill", Arcade.green),
+        ("moon.fill", Arcade.magenta),
+        ("flame.fill", Arcade.orange),
+        ("drop.fill", Arcade.cyan),
+        ("crown.fill", Arcade.orange),
+        ("gamecontroller.fill", Arcade.blue),
+        ("pawprint.fill", Arcade.orange),
+        ("music.note", Arcade.magenta),
+        ("airplane", Arcade.cyan),
+        ("snowflake", Arcade.cyan),
+        ("sun.max.fill", Arcade.yellow),
+        ("fish.fill", Arcade.cyan),
+        ("tortoise.fill", Arcade.green),
+        ("cloud.rain.fill", Arcade.gray),
+        ("balloon.fill", Arcade.red),
     ]
 }
 
@@ -48,6 +48,8 @@ final class MemoryMatchGame {
     private(set) var isOver = false
     /// Último par encontrado (para el destello).
     private(set) var lastMatch: Int?
+    /// Columnas fijas desde la primera carta: al girar o doblar el teléfono nada cambia de lugar.
+    private(set) var columns: Int?
 
     init(session: GameSession) {
         self.session = session
@@ -55,17 +57,19 @@ final class MemoryMatchGame {
 
     func choose(_ level: PuzzleLevel) {
         self.level = level
+        columns = nil
         let faces = Array(MemoryMatchFaces.all.indices.shuffled().prefix(level.memoryPairs))
         board = MemoryMatchBoard(pairs: level.memoryPairs, faces: faces)
     }
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
-    func tap(_ i: Int) {
+    func tap(_ i: Int, columns shown: Int) {
         guard !isOver else { return }
+        if columns == nil { columns = shown }
         if board.needsResolve {
             // Tocar rápido tapa el fallo anterior sin esperar.
             board.resolveMiss()
@@ -84,7 +88,7 @@ final class MemoryMatchGame {
             Haptics.selection()
             let movesAtMiss = board.moves
             Task {
-                try? await Task.sleep(for: .milliseconds(850))
+                guard await session.wait(.milliseconds(850)) else { return }
                 if board.needsResolve, board.moves == movesAtMiss { board.resolveMiss() }
             }
         }
@@ -99,7 +103,7 @@ final class MemoryMatchGame {
         let base = pairs * 100
         let score = max(pairs * 10, base + board.bestStreak * 25 - extraMoves * 12 - elapsed(at: .now))
         Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await session.wait(.milliseconds(1400)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -117,7 +121,7 @@ struct MemoryMatchView: View {
     var body: some View {
         if game.level == nil {
             PuzzleLevelPicker(definition: session.definition, details: { "\($0.memoryPairs) parejas" }) { level in
-                withAnimation(.spring(duration: 0.35)) { game.choose(level) }
+                withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
             FoldAwareSplit {
@@ -150,8 +154,8 @@ struct MemoryMatchGrid: View {
         GeometryReader { proxy in
             let shape = (game.level ?? .easy).memoryShape
             let landscape = proxy.size.width > proxy.size.height
-            let rows = landscape ? min(shape.rows, shape.cols) : max(shape.rows, shape.cols)
-            let cols = landscape ? max(shape.rows, shape.cols) : min(shape.rows, shape.cols)
+            let cols = game.columns ?? (landscape ? max(shape.rows, shape.cols) : min(shape.rows, shape.cols))
+            let rows = shape.rows * shape.cols / cols
             let gap: CGFloat = 10
             let cardW = min(
                 (proxy.size.width - gap * CGFloat(cols - 1)) / CGFloat(cols),
@@ -166,16 +170,16 @@ struct MemoryMatchGrid: View {
                     MemoryMatchCardView(card: card, width: cardW, celebrate: card.isMatched && game.lastMatch == card.face)
                         .frame(width: cardW, height: cardH)
                         .offset(x: CGFloat(i % cols) * (cardW + gap), y: CGFloat(i / cols) * (cardH + gap))
-                        .onTapGesture { game.tap(i) }
+                        .onTapGesture { game.tap(i, columns: cols) }
                 }
                 if game.isOver {
-                    PuzzleBanner(text: "¡Memoria perfecta!", symbol: "brain.head.profile", tint: Color(hex: 0xFF7AD9))
+                    PuzzleBanner(text: "¡Memoria perfecta!", symbol: "star.fill", tint: Arcade.magenta)
                         .frame(width: totalW, height: totalH)
                 }
             }
             .frame(width: totalW, height: totalH, alignment: .topLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(duration: 0.35), value: game.isOver)
+            .animation(.linear(duration: 0.14), value: game.isOver)
         }
     }
 }
@@ -187,33 +191,31 @@ struct MemoryMatchCardView: View {
 
     var body: some View {
         let face = MemoryMatchFaces.all[card.face % MemoryMatchFaces.all.count]
-        let radius = width * 0.16
         ZStack {
             // Frente
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Color.white.opacity(card.isMatched ? 0.1 : 0.16))
+            Rectangle()
+                .fill(.black)
                 .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(face.color.opacity(card.isMatched ? 0.9 : 0.5), lineWidth: 2)
+                    Rectangle()
+                        .strokeBorder(card.isMatched ? face.color : .white, lineWidth: 4)
                 )
                 .overlay(
-                    Image(systemName: face.symbol)
+                    ArcadeSymbol(systemName: face.symbol)
                         .font(.system(size: width * 0.46, weight: .bold))
                         .foregroundStyle(face.color)
-                        .shadow(color: face.color.opacity(0.7), radius: card.isMatched ? 10 : 0)
                 )
                 .opacity(card.isFaceUp ? 1 : 0)
             // Reverso
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xFF7AD9), Color(hex: 0x7A3DFF)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Rectangle()
+                .fill(Arcade.darkBlue)
                 .overlay(
-                    Image(systemName: "questionmark")
-                        .font(.system(size: width * 0.36, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
+                    ArcadeSymbol(systemName: "questionmark")
+                        .font(Arcade.font(width * 0.36))
+                        .foregroundStyle(Arcade.yellow)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(.white.opacity(0.3), lineWidth: 1)
+                    Rectangle()
+                        .strokeBorder(Arcade.cyan, lineWidth: 4)
                 )
                 .opacity(card.isFaceUp ? 0 : 1)
         }
@@ -221,8 +223,8 @@ struct MemoryMatchCardView: View {
         // Contra-giro del contenido para que el frente no se vea al revés.
         .scaleEffect(x: card.isFaceUp ? -1 : 1)
         .scaleEffect(celebrate ? 1.06 : 1)
-        .animation(.spring(duration: 0.4), value: card.isFaceUp)
-        .animation(.spring(duration: 0.3, bounce: 0.5), value: celebrate)
+        .animation(.linear(duration: 0.14), value: card.isFaceUp)
+        .animation(.linear(duration: 0.14), value: celebrate)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.isFaceUp || card.isMatched ? "Carta \(face.symbol)" : "Carta tapada")

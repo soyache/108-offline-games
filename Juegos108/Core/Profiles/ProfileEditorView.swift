@@ -19,42 +19,45 @@ struct ProfileEditorView: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            ArcadeHeader(title: profile == nil ? "Nuevo" : "Editar", onBack: {
+                onFinish(nil)
+                dismiss()
+            })
             ScrollView {
                 VStack(spacing: 24) {
                     PlayerAvatar(name: trimmedName.isEmpty ? "?" : trimmedName, color: color.color, emoji: emoji, size: 110)
-                        .animation(.spring(duration: 0.3), value: color)
                         .padding(.top, 8)
 
                     TextField("Nombre", text: $name)
-                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .font(Arcade.font(27))
+                        .foregroundStyle(color.color)
                         .multilineTextAlignment(.center)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .focused($nameFocused)
                         .padding(14)
-                        .cardStyle(cornerRadius: 16)
+                        .arcadeFrame(Arcade.cyan)
                         .submitLabel(.done)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Color").font(.headline).foregroundStyle(.white)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 12)], spacing: 12) {
+                        Text("Color").font(Arcade.font(17)).foregroundStyle(.white)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 16)], spacing: 16) {
                             ForEach(PlayerColor.allCases) { option in
                                 Button {
                                     Haptics.selection()
                                     color = option
                                 } label: {
-                                    Circle()
+                                    Rectangle()
                                         .fill(option.color)
                                         .frame(width: 44, height: 44)
                                         .overlay(
-                                            Circle().strokeBorder(.white, lineWidth: color == option ? 3 : 0)
+                                            Rectangle().inset(by: -6).strokeBorder(.white, lineWidth: color == option ? 3 : 0)
                                         )
                                         .overlay {
                                             if takenColors.contains(option) && color != option {
-                                                Image(systemName: "person.fill")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.black.opacity(0.4))
+                                                ArcadeSymbol(systemName: "person.fill")
+                                                    .foregroundStyle(.black)
                                             }
                                         }
                                 }
@@ -64,7 +67,7 @@ struct ProfileEditorView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Emoji (opcional)").font(.headline).foregroundStyle(.white)
+                        Text("Cara").font(Arcade.font(17)).foregroundStyle(.white)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
                             ForEach(Self.emojis, id: \.self) { option in
                                 Button {
@@ -73,16 +76,17 @@ struct ProfileEditorView: View {
                                 } label: {
                                     Group {
                                         if option.isEmpty {
-                                            Text("Aa").font(.headline).foregroundStyle(.white)
+                                            PlayerAvatar(name: "", color: color.color, size: 30)
                                         } else {
-                                            Text(option).font(.title2)
+                                            PixelEmoji(emoji: option).frame(width: 30, height: 30)
                                         }
                                     }
                                     .frame(width: 44, height: 44)
-                                    .background(
-                                        Circle().fill(emoji == option ? color.color.opacity(0.4) : Color.white.opacity(0.06))
-                                    )
+                                    .arcadeFrame(emoji == option ? .white : Arcade.darkGray)
+                                    .contentShape(Rectangle())
                                 }
+                                .accessibilityLabel(option.isEmpty ? "Muñeco" : option)
+                                .accessibilityAddTraits(emoji == option ? .isSelected : [])
                             }
                         }
                     }
@@ -91,32 +95,26 @@ struct ProfileEditorView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
-            .background(AppBackground())
-            .navigationTitle(profile == nil ? "Nuevo jugador" : "Editar jugador")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar", systemImage: "xmark") {
-                        onFinish(nil)
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar", systemImage: "checkmark") { save() }
-                        .disabled(trimmedName.isEmpty)
-                }
-            }
-            .onAppear {
-                if let profile {
-                    name = profile.name
-                    color = profile.color
-                    emoji = profile.emoji
-                } else {
-                    color = store.suggestedColor()
-                    nameFocused = true
-                }
+            Button("Guardar") { save() }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(trimmedName.isEmpty)
+                .opacity(trimmedName.isEmpty ? 0.4 : 1)
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+        }
+        .background(AppBackground())
+        .onAppear {
+            if let profile {
+                name = profile.name
+                color = profile.color
+                emoji = profile.emoji
+            } else {
+                color = store.suggestedColor()
+                nameFocused = true
             }
         }
+        .scanlines()
         .preferredColorScheme(.dark)
     }
 

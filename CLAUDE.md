@@ -18,9 +18,11 @@ Juegos108/
     Duo/               FoldSupport: pliegue del iPhone Duo (FoldAwareSplit, proxy.foldFrame)
     Input/             MultiTouchSurface (varios dedos a la vez)
     UI/                Theme, Haptics, PlayerAvatar, DuelHUD
+    UI/Arcade/         Línea de diseño Arcade 80: letra, marcos, píxeles, dibujos
   Games/<Juego>/       Un juego = una carpeta autocontenida
 Juegos108Tests/        Swift Testing (motores y store)
 docs/GAME_TEMPLATE.md  Plantilla para un juego nuevo
+docs/ARCADE_80.md      Guía de diseño (leer antes de dibujar nada)
 ```
 
 El proyecto usa **carpetas sincronizadas** de Xcode 16+: cualquier archivo nuevo dentro de
@@ -50,7 +52,10 @@ La vista recibe un `GameSession`:
 - Guarda el estado de la ronda en un objeto `@Observable` creado en el `init` de la vista raíz del juego
   (`@State private var game`), no en subvistas, para que sobreviva a doblar/desdoblar el teléfono.
 - Bots: siempre el jugador que tenga `botDifficulty != nil`; nunca bloquees el hilo principal
-  (usa `Task` + `Task.sleep` para "pensar").
+  (usa `Task` + `guard await session.wait(.milliseconds(600)) else { return }` para "pensar").
+- Nunca uses `Task.sleep` para turnos, bots o cerrar la ronda: `session.wait` se detiene en pausa y
+  devuelve `false` si salieron de la partida. Los relojes usan `session.activeTime(from:to:)`.
+- Dos jugadores nunca comparten color: crea la lista con `store.resolve([participantes])`.
 - Juegos en tiempo real: `TimelineView(.animation(paused: !session.isRunning))` + `Canvas`
   (`isRunning` es falso mientras se muestra "¿Salir de la partida?"; acota `dt` para no saltar al reanudar),
   con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).
@@ -70,8 +75,9 @@ exporta con `xcrun agent skills export`.
 
 ## Estilo
 
-- Visual clásico y pulido: fondo `AppBackground`, colores de `PlayerColor`, `Theme.titleFont`,
-  `Haptics` en cada acción importante, animaciones cortas con `.spring`.
+- **Arcade 80** (obligatorio, guía en `docs/ARCADE_80.md`): fondo negro, letra de píxeles `Arcade.font`,
+  marcos rectos `.arcadeFrame`, colores de `Arcade`/`PlayerColor`, tableros y canchas con `.pixelated(3)`.
+  Sin degradados, brillos, sombras, materiales ni esquinas redondas. `Haptics` en cada acción importante.
 - Sin assets externos ni red: todo se dibuja con SwiftUI/Canvas o SF Symbols.
 - Swift 5 mode, iOS 18 mínimo. Código y UI en español.
 

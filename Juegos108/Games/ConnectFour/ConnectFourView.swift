@@ -11,7 +11,7 @@ final class ConnectFourGame {
     private(set) var isOver = false
     private(set) var lastDrop: Int?
     private(set) var isThinking = false
-    private var moveCount = 0
+    private(set) var moveCount = 0
 
     init(session: GameSession) {
         self.session = session
@@ -39,13 +39,13 @@ final class ConnectFourGame {
             isOver = true
             winningLine = result.line
             Task {
-                try? await Task.sleep(for: .milliseconds(1300))
+                guard await session.wait(.milliseconds(1300)) else { return }
                 session.finish(winner: result.player)
             }
         } else if board.isFull {
             isOver = true
             Task {
-                try? await Task.sleep(for: .milliseconds(900))
+                guard await session.wait(.milliseconds(900)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -63,8 +63,9 @@ final class ConnectFourGame {
             let search = Task.detached(priority: .userInitiated) {
                 ConnectFourAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 500...800)))
+            guard await session.wait(.milliseconds(Int.random(in: 500...800))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             isThinking = false
             guard !isOver, current == me, board == snapshot, let move else { return }
             drop(in: move)
@@ -132,7 +133,7 @@ struct ConnectFourBoardView: View {
                                 highlighted: game.winningLine?.contains(index) ?? false,
                                 dimmed: game.winningLine != nil && !(game.winningLine?.contains(index) ?? false)
                             )
-                            .frame(width: cell * 0.84, height: cell * 0.84)
+                            .frame(width: cell * 0.82, height: cell * 0.82)
                             .position(x: cell * (CGFloat(index % cols) + 0.5), y: cell * (CGFloat(index / cols) + 0.5))
                             .transition(.asymmetric(
                                 insertion: .offset(y: -cell * CGFloat(index / cols + 1)).combined(with: .opacity),
@@ -141,15 +142,16 @@ struct ConnectFourBoardView: View {
                     }
                     ConnectFourFrame(cols: cols, rows: rows)
                         .fill(
-                            LinearGradient(colors: [Color(hex: 0x3B78FF), Color(hex: 0x1D45B8)],
-                                           startPoint: .top, endPoint: .bottom),
+                            Arcade.blue,
                             style: FillStyle(eoFill: true)
                         )
-                        .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
                         .allowsHitTesting(false)
                 }
                 .frame(width: boardW, height: boardH)
-                .animation(.interpolatingSpring(stiffness: 220, damping: 18), value: game.board)
+                .animation(.easeIn(duration: 0.28), value: game.board)
+                .pixelated(3)
+                .frame(width: boardW, height: boardH)
+                .allowsHitTesting(false)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -185,10 +187,11 @@ struct ConnectFourBoardView: View {
                 ConnectFourDisc(color: game.session.players[game.current].color, highlighted: false, dimmed: false)
                     .frame(width: cell * 0.74, height: cell * 0.74)
                     .opacity(hoverColumn == nil ? 0.45 : 1)
+                    .pixelated(3)
+                    .frame(width: cell * 0.74, height: cell * 0.74)
                     .offset(x: cell * CGFloat(col) + cell * 0.13)
-                    .animation(.spring(duration: 0.2), value: hoverColumn)
             } else if game.isThinking {
-                ProgressView().tint(.white)
+                ArcadeThinking()
                     .frame(maxWidth: .infinity)
             }
         }
@@ -202,7 +205,7 @@ struct ConnectFourFrame: Shape {
     let rows: Int
 
     func path(in rect: CGRect) -> Path {
-        var p = Path(roundedRect: rect, cornerRadius: rect.width * 0.04)
+        var p = Path(rect)
         let cell = rect.width / CGFloat(cols)
         let inset = cell * 0.08
         for r in 0..<rows {
@@ -221,18 +224,12 @@ struct ConnectFourDisc: View {
     var dimmed: Bool
 
     var body: some View {
-        ZStack {
-            Circle().fill(color)
-            Circle().fill(
-                RadialGradient(colors: [.white.opacity(0.45), .clear], center: UnitPoint(x: 0.35, y: 0.3),
-                               startRadius: 0, endRadius: 40)
-            )
-            Circle().inset(by: 4).strokeBorder(.black.opacity(0.18), lineWidth: 3)
+        // La línea ganadora parpadea; el resto se apaga.
+        TimelineView(.periodic(from: .now, by: 0.2)) { timeline in
+            let blink = Int(timeline.date.timeIntervalSinceReferenceDate * 5) % 2 == 0
+            ArcadeDisc(color: color, highlighted: highlighted && blink)
         }
-        .shadow(color: highlighted ? color : .clear, radius: highlighted ? 12 : 0)
-        .scaleEffect(highlighted ? 1.06 : 1)
-        .opacity(dimmed ? 0.55 : 1)
-        .animation(.spring(duration: 0.4, bounce: 0.5), value: highlighted)
+        .opacity(dimmed ? 0.4 : 1)
     }
 }
 

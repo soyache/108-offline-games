@@ -45,7 +45,7 @@ final class MinesweeperGame {
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
     func tap(_ i: Int) {
@@ -83,7 +83,7 @@ final class MinesweeperGame {
         let perSecond = level == .easy ? 5 : (level == .medium ? 4 : 3)
         let score = max(level.minesweeperBase / 5, level.minesweeperBase - seconds * perSecond)
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -97,7 +97,7 @@ final class MinesweeperGame {
         Haptics.error()
         let score = board.cells.filter { $0.isRevealed && !$0.isMine }.count
         Task {
-            try? await Task.sleep(for: .milliseconds(1800))
+            guard await session.wait(.milliseconds(1800)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -120,7 +120,7 @@ struct MinesweeperView: View {
                 return "\(s.cols) × \(s.rows) · \(s.mines) minas"
             }) { level in
                 lastLevel = level.rawValue
-                withAnimation(.spring(duration: 0.35)) { game.choose(level) }
+                withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
             FoldAwareSplit {
@@ -141,7 +141,7 @@ struct MinesweeperView: View {
                             title: game.flagMode ? "Modo bandera" : "Modo destapar",
                             symbol: game.flagMode ? "flag.fill" : "hand.tap.fill",
                             isOn: game.flagMode,
-                            tint: Color(hex: 0xFF5D73)
+                            tint: Arcade.red
                         ) {
                             game.flagMode.toggle()
                         }
@@ -188,12 +188,12 @@ struct MinesweeperBoardView: View {
                     PuzzleBanner(
                         text: banner.text,
                         symbol: banner.symbol,
-                        tint: banner.won ? Color(hex: 0x3DDC97) : Color(hex: 0xFF5D73)
+                        tint: banner.won ? Arcade.green : Arcade.red
                     )
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(duration: 0.35), value: game.banner?.text)
+            .animation(.linear(duration: 0.14), value: game.banner?.text)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Buscaminas. Quedan \(game.minesLeft) minas por marcar.")
         }
@@ -232,48 +232,55 @@ struct MinesweeperBoardView: View {
     }
 
     private func draw(_ c: MinesweeperCell, index: Int, in rect: CGRect, ctx: GraphicsContext, exploded: Int?) {
-        let radius = rect.width * 0.18
-        let path = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+        let path = Path(rect)
         if c.isRevealed {
             if c.isMine {
-                ctx.fill(path, with: .color(index == exploded ? Color(hex: 0xFF3B5C) : Color.white.opacity(0.14)))
-                var mine = ctx.resolve(Image(systemName: "circle.hexagongrid.fill"))
-                mine.shading = .color(index == exploded ? .white : Color(hex: 0xFF8A9B))
-                ctx.draw(mine, in: rect.insetBy(dx: rect.width * 0.2, dy: rect.height * 0.2))
+                ctx.fill(path, with: .color(index == exploded ? Arcade.red : Color.black))
+                drawSprite(Self.mineSprite, in: rect, color: index == exploded ? .white : Arcade.red, ctx: ctx)
             } else {
-                ctx.fill(path, with: .color(Color.white.opacity(0.06)))
+                ctx.stroke(path, with: .color(Arcade.darkGray), lineWidth: 1)
                 if c.count > 0 {
                     let text = Text("\(c.count)")
-                        .font(.system(size: rect.height * 0.62, weight: .heavy, design: .rounded))
+                        .font(Arcade.font(rect.height * 0.62))
                         .foregroundColor(Self.numberColor(c.count))
                     ctx.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
                 }
             }
         } else {
-            ctx.fill(path, with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x5E6BFF), Color(hex: 0x3B3FCF)]),
-                startPoint: rect.origin,
-                endPoint: CGPoint(x: rect.maxX, y: rect.maxY)
-            ))
-            ctx.stroke(path, with: .color(.white.opacity(0.18)), lineWidth: 1)
+            ctx.fill(path, with: .color(Arcade.blue))
+            let edge = max(2, rect.width * 0.1)
+            ctx.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: edge)), with: .color(.white.opacity(0.6)))
+            ctx.fill(Path(CGRect(x: rect.minX, y: rect.maxY - edge, width: rect.width, height: edge)), with: .color(Arcade.darkBlue))
             if c.isFlagged {
-                var flag = ctx.resolve(Image(systemName: "flag.fill"))
-                flag.shading = .color(Color(hex: 0xFFC733))
-                ctx.draw(flag, in: rect.insetBy(dx: rect.width * 0.24, dy: rect.height * 0.22))
+                drawSprite(Self.flagSprite, in: rect, color: Arcade.yellow, ctx: ctx)
             }
         }
     }
 
+    private func drawSprite(_ rows: [String], in rect: CGRect, color: Color, ctx: GraphicsContext) {
+        let px = rect.width / CGFloat(rows.count + 3)
+        var path = Path()
+        for (y, row) in rows.enumerated() {
+            for (x, c) in row.enumerated() where c == "#" {
+                path.addRect(CGRect(x: rect.minX + (CGFloat(x) + 1.5) * px, y: rect.minY + (CGFloat(y) + 1.5) * px, width: px + 0.3, height: px + 0.3))
+            }
+        }
+        ctx.fill(path, with: .color(color))
+    }
+
+    private static let mineSprite = ["....#....", ".#.###.#.", "..#####..", ".##.####.", "#########", ".#######.", "..#####..", ".#.###.#.", "....#...."]
+    private static let flagSprite = ["..##.....", "..####...", "..######.", "..######.", "..####...", "..##.....", "..#......", "..#......", ".####...."]
+
     static func numberColor(_ n: Int) -> Color {
         switch n {
-        case 1: Color(hex: 0x5AB0FF)
-        case 2: Color(hex: 0x3DDC97)
-        case 3: Color(hex: 0xFF6B7A)
-        case 4: Color(hex: 0xB07CFF)
-        case 5: Color(hex: 0xFF9F43)
-        case 6: Color(hex: 0x4DE3E3)
-        case 7: Color(hex: 0xFFFFFF)
-        default: Color(hex: 0xC8C8D8)
+        case 1: Arcade.cyan
+        case 2: Arcade.green
+        case 3: Arcade.red
+        case 4: Arcade.magenta
+        case 5: Arcade.orange
+        case 6: Arcade.cyan
+        case 7: Color.white
+        default: Arcade.gray
         }
     }
 }

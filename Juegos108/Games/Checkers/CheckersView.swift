@@ -72,7 +72,7 @@ final class CheckersGame {
                 : "\(session.players[next].name) se quedó sin movimientos"
             let winner = current
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finish(winner: winner, scores: [board.count(of: 0), board.count(of: 1)])
             }
         } else if board.isDrawByQuietMoves {
@@ -80,7 +80,7 @@ final class CheckersGame {
             legal = []
             resultText = "\(CheckersBoard.drawLimit) jugadas sin capturas: empate"
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -98,12 +98,13 @@ final class CheckersGame {
             let search = Task.detached(priority: .userInitiated) {
                 CheckersAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 550...850)))
+            guard await session.wait(.milliseconds(Int.random(in: 550...850))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             guard !isOver, current == me, board == snapshot, let move else { return }
             // Mostrar qué ficha va a mover antes de moverla.
             selected = move.from
-            try? await Task.sleep(for: .milliseconds(300))
+            guard await session.wait(.milliseconds(300)) else { return }
             guard !isOver, current == me, board == snapshot else { return }
             play(move)
         }
@@ -159,10 +160,10 @@ struct CheckersBoardView: View {
                     let row = index / 8, col = index % 8
                     let dark = CheckersBoard.isDark(row: row, col: col)
                     Rectangle()
-                        .fill(dark ? Color(hex: 0x6B4226) : Color(hex: 0xEBD3A8))
+                        .fill(dark ? Color.black : Arcade.blue)
                         .overlay {
                             if let last = game.lastMove, last.path.contains(index) {
-                                Rectangle().fill(Theme.accent.opacity(0.22))
+                                Rectangle().strokeBorder(Arcade.yellow, lineWidth: 3)
                             }
                         }
                         .frame(width: cell, height: cell)
@@ -170,11 +171,11 @@ struct CheckersBoardView: View {
                 }
                 // Destinos posibles
                 ForEach(Array(targets.keys), id: \.self) { index in
-                    Circle()
-                        .fill(game.session.players[game.current].color.opacity(0.55))
-                        .frame(width: cell * 0.32, height: cell * 0.32)
+                    Rectangle()
+                        .fill(game.session.players[game.current].color)
+                        .frame(width: cell * 0.3, height: cell * 0.3)
                         .position(x: cell * (CGFloat(index % 8) + 0.5), y: cell * (CGFloat(index / 8) + 0.5))
-                        .transition(.scale)
+                        .transition(.identity)
                 }
                 // Fichas (identidad estable: se deslizan al moverse)
                 ForEach(game.board.placedPieces) { placed in
@@ -187,22 +188,23 @@ struct CheckersBoardView: View {
                     )
                     .frame(width: cell * 0.8, height: cell * 0.8)
                     .position(x: cell * (CGFloat(index % 8) + 0.5), y: cell * (CGFloat(index / 8) + 0.5))
-                    .transition(.scale(scale: 0.2).combined(with: .opacity))
+                    .transition(.identity)
                 }
             }
             .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipped()
+            .animation(.linear(duration: 0.2), value: game.board)
+            .pixelated(3)
+            .frame(width: side, height: side)
+            .allowsHitTesting(false)
             .padding(6)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0x3A2214)))
-            .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+            .background(Arcade.blue)
             .contentShape(Rectangle())
             .onTapGesture { location in
                 let col = Int((location.x - 6) / cell), row = Int((location.y - 6) / cell)
                 guard (0..<8).contains(col), (0..<8).contains(row) else { return }
-                withAnimation(.spring(duration: 0.3)) { game.tap(row * 8 + col) }
+                game.tap(row * 8 + col)
             }
-            .animation(.spring(duration: 0.35), value: game.board)
-            .animation(.spring(duration: 0.2), value: game.selected)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)
@@ -218,34 +220,26 @@ struct CheckersPieceView: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(color.opacity(0.75)).offset(y: 3)
-            Circle().fill(color)
-            Circle().inset(by: 5).strokeBorder(.black.opacity(0.2), lineWidth: 2)
-            Circle().inset(by: 10).strokeBorder(.white.opacity(0.25), lineWidth: 1.5)
-            Circle().fill(
-                RadialGradient(colors: [.white.opacity(0.4), .clear], center: UnitPoint(x: 0.35, y: 0.3),
-                               startRadius: 0, endRadius: 30)
-            )
+            ArcadeDisc(color: color, ring: !isKing, highlighted: isSelected)
             if isKing {
-                Image(systemName: "crown.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .padding(11)
-                    .foregroundStyle(Color(hex: 0xFFD23F))
-                    .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
-                    .transition(.scale)
+                PixelSprite(rows: Self.crown).padding(9)
             }
         }
         .overlay {
-            if isSelected {
+            if isMovable, !isSelected {
                 Circle().strokeBorder(.white, lineWidth: 3).padding(-3)
-            } else if isMovable {
-                Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.5).padding(-2)
             }
         }
-        .shadow(color: isSelected ? color : .black.opacity(0.35), radius: isSelected ? 10 : 3, y: 2)
-        .scaleEffect(isSelected ? 1.1 : 1)
     }
+
+    private static let crown = [
+        "K.KK.KK.K",
+        "KWKWWWKWK",
+        "KWWWWWWWK",
+        "KWWWWWWWK",
+        "KWWWWWWWK",
+        "KKKKKKKKK",
+    ]
 }
 
 #Preview {

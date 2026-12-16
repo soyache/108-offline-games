@@ -21,14 +21,14 @@ struct DefensaView: View {
 
     init(session: GameSession) {
         self.session = session
-        _engine = State(initialValue: DefensaEngine(shipColor: session.players.first?.color ?? Color(hex: 0x38D6FF)))
+        _engine = State(initialValue: DefensaEngine(shipColor: session.players.first?.color ?? Arcade.cyan))
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x1C2A6A), Color(hex: 0x2A0B4A)]) { total in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue) { total in
             let size = total.soloArcadeDeckHalf
             SoloArcadeControlDeck(size: total) {
-                SoloArcadeTrackpad(hint: "Desliza para mover la nave", tint: Color(hex: 0x4D8BFF)) { fraction in
+                SoloArcadeTrackpad(hint: "Desliza para mover la nave", tint: Arcade.blue) { fraction in
                     engine.steer(by: fraction)
                 }
             } right: {
@@ -36,7 +36,7 @@ struct DefensaView: View {
                     symbol: "scope",
                     caption: "Mantén para disparar",
                     diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 86),
-                    tint: Color(hex: 0xFF5CC8),
+                    tint: Arcade.magenta,
                     accessibilityName: "Disparar",
                     onPress: { engine.press(.action) },
                     onRelease: { engine.release(.action) }

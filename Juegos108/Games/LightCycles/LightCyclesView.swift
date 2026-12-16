@@ -11,9 +11,15 @@ struct LightCyclesView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { timeline in
-            Canvas { ctx, size in
-                game.step(now: timeline.date, size: size)
-                game.draw(ctx, size: size, now: timeline.date)
+            ZStack {
+                Canvas { ctx, size in
+                    game.step(now: timeline.date, size: size)
+                    game.draw(ctx, size: size, now: timeline.date)
+                }
+                .pixelated(4)
+                Canvas { [date = timeline.date] ctx, size in
+                    game.drawText(ctx, size: size, now: date)
+                }
             }
         }
         .overlay {
@@ -24,7 +30,10 @@ struct LightCyclesView: View {
         .padding(8)
         .onAppear {
             game.onGameOver = { [session] winner, points in
-                session.finish(winner: winner, scores: points)
+                Task {
+                    guard await session.wait(.zero) else { return }
+                    session.finish(winner: winner, scores: points)
+                }
             }
         }
         .accessibilityElement()

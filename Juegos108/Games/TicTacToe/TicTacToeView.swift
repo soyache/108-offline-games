@@ -39,13 +39,13 @@ final class TicTacToeGame {
             isOver = true
             winningLine = result.line
             Task {
-                try? await Task.sleep(for: .milliseconds(1100))
+                guard await session.wait(.milliseconds(1100)) else { return }
                 session.finish(winner: result.player)
             }
         } else if board.isFull {
             isOver = true
             Task {
-                try? await Task.sleep(for: .milliseconds(900))
+                guard await session.wait(.milliseconds(900)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -59,7 +59,7 @@ final class TicTacToeGame {
         let me = current
         let snapshot = board
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 450...750)))
+            guard await session.wait(.milliseconds(Int.random(in: 450...750))) else { return }
             guard !isOver, current == me, board == snapshot,
                   let move = TicTacToeAI.move(on: board, me: me, difficulty: difficulty) else { return }
             place(move)
@@ -127,7 +127,7 @@ struct TicTacToeBoardView: View {
                                     highlighted: game.winningLine?.contains(index) ?? false
                                 )
                                 .padding(cell * 0.2)
-                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                                .transition(.identity)
                             }
                         }
                         .frame(width: cell, height: cell)
@@ -138,12 +138,12 @@ struct TicTacToeBoardView: View {
                 }
                 if let line = game.winningLine, let owner = game.board.cells[line[0]] {
                     WinningLine(from: center(line[0], cell), to: center(line[2], cell))
-                        .stroke(game.session.players[owner].color, style: StrokeStyle(lineWidth: cell * 0.08, lineCap: .round))
-                        .shadow(color: game.session.players[owner].color, radius: 12)
+                        .stroke(.white, style: StrokeStyle(lineWidth: cell * 0.08, lineCap: .square))
                 }
             }
             .frame(width: side, height: side)
-            .animation(.spring(duration: 0.3), value: game.board)
+            .pixelated(max(4, (side / 90).rounded()))
+            .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -163,7 +163,7 @@ struct TicTacToeBoardView: View {
                 path.move(to: CGPoint(x: w * 0.12, y: x))
                 path.addLine(to: CGPoint(x: size.width - w * 0.12, y: x))
             }
-            ctx.stroke(path, with: .color(.white.opacity(0.28)), style: StrokeStyle(lineWidth: max(4, side * 0.014), lineCap: .round))
+            ctx.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: max(6, side * 0.025), lineCap: .square))
         }
         .frame(width: side, height: side)
     }
@@ -191,18 +191,15 @@ struct MarkView: View {
                 if mark == "X" {
                     XShape()
                         .trim(from: 0, to: progress)
-                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .square))
                 } else {
                     Circle()
                         .inset(by: lineWidth / 2)
                         .trim(from: 0, to: progress)
-                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .square))
                         .rotationEffect(.degrees(-90))
                 }
             }
-            .shadow(color: color.opacity(highlighted ? 0.9 : 0.5), radius: highlighted ? 14 : 6)
-            .scaleEffect(highlighted ? 1.08 : 1)
-            .animation(.spring(duration: 0.4, bounce: 0.5), value: highlighted)
         }
         .onAppear {
             withAnimation(.easeOut(duration: 0.28)) { progress = 1 }

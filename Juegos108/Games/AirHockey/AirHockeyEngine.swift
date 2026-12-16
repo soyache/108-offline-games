@@ -23,7 +23,7 @@ final class AirHockeyEngine {
     // Estado (en unidades de mesa)
     private var puck = CGPoint.zero
     private var puckVel = CGVector.zero
-    private var mallet = [CGPoint.zero, CGPoint.zero]
+    private(set) var mallet = [CGPoint.zero, CGPoint.zero]
     private var malletVel = [CGVector.zero, CGVector.zero]
     private var lastTime: Date?
     private var resumeAt: Date?
@@ -66,6 +66,10 @@ final class AirHockeyEngine {
             mallet = [CGPoint(x: L * 0.12, y: W / 2), CGPoint(x: L * 0.88, y: W / 2)]
             placePuck(for: serveTo)
             resumeAt = now.addingTimeInterval(1.0)
+        }
+        // Tras una pausa, el saque espera lo que le faltaba.
+        if let lastTime, now.timeIntervalSince(lastTime) > 0.25 {
+            resumeAt = resumeAt?.addingTimeInterval(now.timeIntervalSince(lastTime))
         }
         let dt = CGFloat(min(max(now.timeIntervalSince(lastTime ?? now), 0), 1.0 / 30.0))
         lastTime = now
@@ -195,8 +199,8 @@ final class AirHockeyEngine {
     private func moveMallets(_ dt: CGFloat, frozen: Bool) {
         var target: [CGPoint?] = [nil, nil]
         for t in touches {
-            let f = toField(t.location)
-            target[f.x < L / 2 ? 0 : 1] = f
+            // El dedo es de quien empezó a tocar en su mitad, aunque después cruce el centro.
+            target[toField(t.began).x < L / 2 ? 0 : 1] = toField(t.location)
         }
         for i in 0..<2 {
             let old = mallet[i]
@@ -285,107 +289,81 @@ final class AirHockeyEngine {
 
     // MARK: Dibujo
 
+    /// Mesa, disco y mazos (va pixelado).
     func draw(_ ctx: GraphicsContext, size: CGSize, now: Date) {
         guard L > 0 else { return }
         let full = CGRect(origin: .zero, size: size)
-        ctx.fill(Path(roundedRect: full, cornerRadius: 26), with: .linearGradient(
-            Gradient(colors: [Color(hex: 0x0D2B52), Color(hex: 0x081A33)]),
-            startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
-        // Agujeros de aire
-        let spacing = max(16, W / 14)
-        var holes = Path()
-        var u = spacing / 2
-        while u < L {
-            var v = spacing / 2
-            while v < W {
-                let p = toScreen(CGPoint(x: u, y: v))
-                holes.addEllipse(in: CGRect(x: p.x - 1, y: p.y - 1, width: 2, height: 2))
-                v += spacing
-            }
-            u += spacing
+        func circle(_ c: CGPoint, _ r: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
         }
-        ctx.fill(holes, with: .color(.white.opacity(0.08)))
+        ctx.fill(Path(full), with: .color(.black))
 
-        // Líneas: centro, círculo central, áreas
-        let lineColor = Color.white.opacity(0.25)
+        // Línea central, círculo y áreas
         var center = Path()
         center.move(to: toScreen(CGPoint(x: L / 2, y: 0)))
         center.addLine(to: toScreen(CGPoint(x: L / 2, y: W)))
-        ctx.stroke(center, with: .color(Color(hex: 0xFF4D5E).opacity(0.6)), lineWidth: 3)
-        let cc = toScreen(CGPoint(x: L / 2, y: W / 2))
-        let cr = W * 0.18
-        ctx.stroke(Path(ellipseIn: CGRect(x: cc.x - cr, y: cc.y - cr, width: cr * 2, height: cr * 2)), with: .color(lineColor), lineWidth: 3)
+        ctx.stroke(center, with: .color(Arcade.red), lineWidth: 4)
+        ctx.stroke(circle(toScreen(CGPoint(x: L / 2, y: W / 2)), W * 0.18), with: .color(Arcade.red), lineWidth: 4)
         for i in 0..<2 {
             let g = toScreen(CGPoint(x: i == 0 ? 0 : L, y: W / 2))
-            let ar = goalWidth * 0.62
-            ctx.stroke(Path(ellipseIn: CGRect(x: g.x - ar, y: g.y - ar, width: ar * 2, height: ar * 2)), with: .color(players[i].color.opacity(0.45)), lineWidth: 3)
+            ctx.stroke(circle(g, goalWidth * 0.62), with: .color(Arcade.blue), lineWidth: 4)
         }
 
         // Bordes y arcos
-        ctx.stroke(Path(roundedRect: full.insetBy(dx: rail / 2, dy: rail / 2), cornerRadius: 24), with: .color(.white.opacity(0.35)), lineWidth: rail)
+        ctx.stroke(Path(full.insetBy(dx: rail / 2, dy: rail / 2)), with: .color(Arcade.blue), lineWidth: rail)
         for i in 0..<2 {
             let u0: CGFloat = i == 0 ? 0 : L
             var mouth = Path()
             mouth.move(to: toScreen(CGPoint(x: u0, y: W / 2 - goalWidth / 2)))
             mouth.addLine(to: toScreen(CGPoint(x: u0, y: W / 2 + goalWidth / 2)))
-            let flashing = goalFlash.map { $0.player != i && now.timeIntervalSince($0.at) < 0.9 } ?? false
-            ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: players[i].color, radius: flashing ? 18 : 8))
-                layer.stroke(mouth, with: .color(flashing ? .white : players[i].color), style: StrokeStyle(lineWidth: rail * 1.6, lineCap: .round))
-            }
+            let flashing = goalFlash.map {
+                let t = now.timeIntervalSince($0.at)
+                return $0.player != i && t < 0.9 && Int(t * 10) % 2 == 0
+            } ?? false
+            ctx.stroke(mouth, with: .color(.black), style: StrokeStyle(lineWidth: rail * 2.6))
+            ctx.stroke(mouth, with: .color(flashing ? .white : players[i].color), style: StrokeStyle(lineWidth: rail * 1.8))
         }
 
-        // Marcadores
+        // Disco con estela
+        let r = puckRadius
+        for (k, p) in trail.enumerated() where k % 2 == 0 {
+            let s = r * CGFloat(0.2 + 0.4 * Double(k + 1) / Double(trail.count + 1))
+            ctx.fill(circle(toScreen(p), s), with: .color(Arcade.orange))
+        }
+        let ps = toScreen(puck)
+        ctx.fill(circle(ps, r), with: .color(Arcade.yellow))
+        ctx.fill(circle(ps, r * 0.45), with: .color(.black))
+
+        // Mazos
+        for i in 0..<2 {
+            let m = toScreen(mallet[i])
+            let R = malletRadius
+            ctx.fill(circle(m, R), with: .color(hitGlow[i] > 0.5 ? .white : players[i].color))
+            ctx.fill(circle(m, R * 0.66), with: .color(.black))
+            ctx.fill(circle(m, R * 0.46), with: .color(players[i].color))
+            ctx.fill(circle(m, R * 0.2), with: .color(.white))
+        }
+    }
+
+    /// Marcadores y avisos (van nítidos).
+    func drawText(_ ctx: GraphicsContext, size: CGSize, now: Date) {
+        guard L > 0 else { return }
         for i in 0..<2 {
             var c = ctx
             let p = toScreen(CGPoint(x: i == 0 ? L * 0.3 : L * 0.7, y: W / 2))
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: textRotation(i))
-            c.draw(Text("\(scores[i])")
-                .font(.system(size: min(W * 0.3, 150), weight: .heavy, design: .rounded))
-                .foregroundStyle(players[i].color.opacity(0.22)), at: .zero)
+            c.arcadeText("\(scores[i])", size: min(W * 0.3, 130), color: players[i].color.opacity(0.4), at: .zero)
         }
-
-        // Disco con estela
-        let r = puckRadius
-        for (k, p) in trail.enumerated() {
-            let a = Double(k + 1) / Double(trail.count + 1) * 0.25
-            let s = toScreen(p)
-            ctx.fill(Path(ellipseIn: CGRect(x: s.x - r, y: s.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(a)))
-        }
-        let ps = toScreen(puck)
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: .black.opacity(0.6), radius: 6, y: 3))
-            layer.fill(Path(ellipseIn: CGRect(x: ps.x - r, y: ps.y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0x1C1F26)))
-        }
-        ctx.stroke(Path(ellipseIn: CGRect(x: ps.x - r * 0.8, y: ps.y - r * 0.8, width: r * 1.6, height: r * 1.6)), with: .color(Color(hex: 0xFFC733)), lineWidth: max(2, r * 0.15))
-
-        // Paletas
-        for i in 0..<2 {
-            let m = toScreen(mallet[i])
-            let R = malletRadius
-            let color = players[i].color
-            ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: color.opacity(0.5 + 0.5 * hitGlow[i]), radius: 10 + 14 * hitGlow[i]))
-                layer.fill(Path(ellipseIn: CGRect(x: m.x - R, y: m.y - R, width: R * 2, height: R * 2)), with: .radialGradient(
-                    Gradient(colors: [color, color.opacity(0.7)]), center: m, startRadius: 0, endRadius: R))
-            }
-            ctx.stroke(Path(ellipseIn: CGRect(x: m.x - R * 0.62, y: m.y - R * 0.62, width: R * 1.24, height: R * 1.24)), with: .color(.white.opacity(0.35)), lineWidth: 2)
-            let kr = R * 0.38
-            ctx.fill(Path(ellipseIn: CGRect(x: m.x - kr, y: m.y - kr, width: kr * 2, height: kr * 2)), with: .color(.white.opacity(0.85)))
-        }
-
         // Aviso de saque / gol
         if let resume = resumeAt, !isOver, now < resume {
             for i in 0..<2 {
                 var c = ctx
-                let p = toScreen(CGPoint(x: i == 0 ? L * 0.38 : L * 0.62, y: W / 2))
+                let p = toScreen(CGPoint(x: i == 0 ? L * 0.4 : L * 0.6, y: W / 2))
                 c.translateBy(x: p.x, y: p.y)
                 c.rotate(by: textRotation(i))
                 let text = goalFlash != nil ? (goalFlash!.player == i ? "¡GOL!" : "Te toca") : "¡Listos!"
-                c.draw(Text(text)
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.9)), at: .zero)
+                c.arcadeText(text, size: 27, color: Arcade.yellow, at: .zero)
             }
         }
     }

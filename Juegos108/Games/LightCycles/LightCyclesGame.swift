@@ -12,10 +12,11 @@ final class LightCyclesGame {
     private(set) var isOver = false
     var onGameOver: ((Int, [Int]) -> Void)?
 
-    private var board: LightCyclesBoard?
+    private(set) var board: LightCyclesBoard?
     private var roundNumber = 0
     private var roundStart: Date?
     private var lastTick: Date?
+    private var lastFrame: Date?
     private var tickInterval: Double = 0.105
     private var roundEndedAt: Date?
     private var lastRoundWinner: Int??
@@ -40,6 +41,14 @@ final class LightCyclesGame {
     func step(now: Date, size newSize: CGSize) {
         size = newSize
         guard W > 0, !isOver else { return }
+        // Tras una pausa los relojes se corren: las motos siguen donde estaban, sin recuperar el tiempo.
+        if let lastFrame, now.timeIntervalSince(lastFrame) > 0.25 {
+            let gap = now.timeIntervalSince(lastFrame)
+            roundStart = roundStart?.addingTimeInterval(gap)
+            lastTick = lastTick?.addingTimeInterval(gap)
+            roundEndedAt = roundEndedAt?.addingTimeInterval(gap)
+        }
+        lastFrame = now
         if board == nil { newRound(now: now) }
 
         if let ended = roundEndedAt {
@@ -156,7 +165,7 @@ final class LightCyclesGame {
     func draw(_ ctx: GraphicsContext, size: CGSize, now: Date) {
         guard let b = board, W > 0 else { return }
         let full = CGRect(origin: .zero, size: size)
-        ctx.fill(Path(roundedRect: full, cornerRadius: 22), with: .color(Color(hex: 0x05060F)))
+        ctx.fill(Path(full), with: .color(.black))
 
         let cell = min(L / CGFloat(b.length), W / CGFloat(b.width))
         let offU = (L - cell * CGFloat(b.length)) / 2
@@ -165,51 +174,37 @@ final class LightCyclesGame {
             toScreen(CGPoint(x: offU + (CGFloat(c.u) + 0.5) * cell, y: offV + (CGFloat(c.v) + 0.5) * cell))
         }
 
-        // Cuadrícula
-        var grid = Path()
-        for u in 0...b.length {
-            let x = offU + CGFloat(u) * cell
-            grid.move(to: toScreen(CGPoint(x: x, y: offV)))
-            grid.addLine(to: toScreen(CGPoint(x: x, y: offV + cell * CGFloat(b.width))))
+        // Un punto en cada cruce, del color del dueño de esa mitad.
+        var halves = [Path(), Path()]
+        for u in 1..<b.length {
+            for v in 1..<b.width {
+                let p = toScreen(CGPoint(x: offU + CGFloat(u) * cell, y: offV + CGFloat(v) * cell))
+                halves[u * 2 < b.length ? 0 : 1].addRect(CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4))
+            }
         }
-        for v in 0...b.width {
-            let y = offV + CGFloat(v) * cell
-            grid.move(to: toScreen(CGPoint(x: offU, y: y)))
-            grid.addLine(to: toScreen(CGPoint(x: offU + cell * CGFloat(b.length), y: y)))
-        }
-        ctx.stroke(grid, with: .color(Color(hex: 0x38D6FF).opacity(0.08)), lineWidth: 1)
-        // Mitades de cada jugador
-        for i in 0..<2 {
-            let u0 = i == 0 ? offU : offU + cell * CGFloat(b.length) / 2
-            let a = toScreen(CGPoint(x: u0, y: offV))
-            let c = toScreen(CGPoint(x: u0 + cell * CGFloat(b.length) / 2, y: offV + cell * CGFloat(b.width)))
-            let rect = CGRect(x: min(a.x, c.x), y: min(a.y, c.y), width: abs(a.x - c.x), height: abs(a.y - c.y))
-            ctx.fill(Path(rect), with: .color(players[i].color.opacity(0.035)))
-        }
+        for i in 0..<2 { ctx.fill(halves[i], with: .color(players[i].color.opacity(0.55))) }
         let borderA = toScreen(CGPoint(x: offU, y: offV))
         let borderB = toScreen(CGPoint(x: offU + cell * CGFloat(b.length), y: offV + cell * CGFloat(b.width)))
         let border = CGRect(x: min(borderA.x, borderB.x), y: min(borderA.y, borderB.y), width: abs(borderA.x - borderB.x), height: abs(borderA.y - borderB.y))
-        ctx.stroke(Path(roundedRect: border, cornerRadius: 6), with: .color(.white.opacity(0.35)), lineWidth: 2)
+        ctx.stroke(Path(border.insetBy(dx: 3, dy: 3)), with: .color(.white), lineWidth: 4)
 
         // Estelas
         for i in 0..<2 {
             let color = players[i].color
             var path = Path()
             path.addLines(b.paths[i].map(center))
-            ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: color, radius: cell * 0.6))
-                layer.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: cell * 0.42, lineCap: .round, lineJoin: .round))
-            }
-            ctx.stroke(path, with: .color(.white.opacity(0.55)), style: StrokeStyle(lineWidth: cell * 0.12, lineCap: .round, lineJoin: .round))
+            ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: cell * 0.62, lineCap: .square, lineJoin: .miter))
             // Cabeza
             let h = center(b.heads[i])
-            let r = cell * (b.crashed[i] ? 0.9 : 0.42)
-            ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: b.crashed[i] ? .white : color, radius: cell))
-                layer.fill(Path(ellipseIn: CGRect(x: h.x - r, y: h.y - r, width: r * 2, height: r * 2)), with: .color(b.crashed[i] ? Color(hex: 0xFFC733) : .white))
-            }
+            let r = cell * (b.crashed[i] ? 1.1 : 0.45)
+            let crashColor = Int(now.timeIntervalSinceReferenceDate * 10) % 2 == 0 ? Arcade.yellow : Arcade.red
+            ctx.fill(Path(CGRect(x: h.x - r, y: h.y - r, width: r * 2, height: r * 2)), with: .color(b.crashed[i] ? crashColor : .white))
         }
+    }
 
+    /// Marcadores y mensajes (van nítidos).
+    func drawText(_ ctx: GraphicsContext, size: CGSize, now: Date) {
+        guard board != nil, W > 0 else { return }
         // Marcador y mensajes, orientados a cada jugador
         for i in 0..<2 {
             var c = ctx
@@ -217,13 +212,9 @@ final class LightCyclesGame {
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: textRotation(i))
             let name = players[i].name
-            c.draw(Text("\(name)  \(points[i]) – \(points[1 - i])")
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.35)), at: CGPoint(x: 0, y: W * 0.36))
+            c.arcadeText("\(name)  \(points[i]) – \(points[1 - i])", size: 17, color: players[i].color, at: CGPoint(x: 0, y: W * 0.36))
             if let msg = message(for: i, now: now) {
-                c.draw(Text(msg)
-                    .font(.system(size: min(44, W * 0.1), weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white), at: .zero)
+                c.arcadeText(msg, size: min(50, W * 0.1), at: .zero)
             }
         }
     }

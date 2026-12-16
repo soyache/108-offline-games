@@ -21,15 +21,15 @@ struct LaberintoView: View {
 
     init(session: GameSession) {
         self.session = session
-        _engine = State(initialValue: LaberintoEngine(playerColor: session.players.first?.color ?? Color(hex: 0xFFD23F)))
+        _engine = State(initialValue: LaberintoEngine(playerColor: session.players.first?.color ?? Arcade.yellow))
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x1A2A8A), Color(hex: 0x0A0E2A)]) { size in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue) { size in
             SoloArcadeDPad(
                 engine: engine,
                 size: size.soloArcadeKeySize(fraction: 0.95, min: 120, max: 210),
-                tint: Color(hex: 0x4D8BFF)
+                tint: Arcade.blue
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -88,7 +88,9 @@ final class ProfileStore {
     /// Color libre sugerido para un perfil nuevo.
     func suggestedColor() -> PlayerColor {
         let used = Set(profiles.map(\.color))
-        return PlayerColor.allCases.first { !used.contains($0) } ?? PlayerColor.allCases.randomElement()!
+        let bots = Set(BotDifficulty.allCases.map(\.playerColor))
+        let free = PlayerColor.allCases.filter { !used.contains($0) }
+        return free.first { !bots.contains($0) } ?? free.first ?? PlayerColor.allCases.randomElement()!
     }
 
     // MARK: Participantes
@@ -107,6 +109,53 @@ final class ProfileStore {
             let colors: [PlayerColor] = [.cian, .rosa, .lima, .naranja]
             return Player(id: "guest-\(n)", name: "Invitado \(n)", colorChoice: colors[(n - 1) % colors.count], emoji: "", participant: participant)
         }
+    }
+
+    /// Jugadores de una partida, sin dos del mismo color. Los perfiles conservan el suyo;
+    /// cambia el bot o el invitado y, entre dos perfiles iguales, el segundo.
+    func resolve(_ participants: [Participant]) -> [Player] {
+        var players = participants.map { resolve($0) }
+        var used: Set<PlayerColor> = []
+        let order = players.indices.filter { players[$0].participant.profileID != nil }
+            + players.indices.filter { players[$0].participant.profileID == nil }
+        let alternatives: [PlayerColor] = [.cian, .amarillo, .rosa, .verde, .naranja, .azul, .blanco]
+        for i in order {
+            if used.contains(players[i].colorChoice),
+               let free = alternatives.first(where: { color in !players.contains { $0.colorChoice == color } }) {
+                players[i].colorChoice = free
+            }
+            used.insert(players[i].colorChoice)
+        }
+        return players
+    }
+
+    /// Quién aparece elegido al abrir la pantalla de jugar: los últimos que sigan existiendo y,
+    /// en los huecos, perfiles libres, luego el bot (solo como rival) o un invitado.
+    func defaultParticipants(for definition: GameDefinition, last: [Participant]) -> [Participant] {
+        let count = definition.mode.playerCount
+        let allowsBot = definition.supportsBots && definition.mode == .duel
+        var slots: [Participant?] = Array(repeating: nil, count: count)
+        var pending: [Participant] = []
+        for (i, participant) in last.prefix(count).enumerated() {
+            switch participant {
+            case .profile(let id):
+                if profile(id) != nil, !slots.contains(participant) { slots[i] = participant }
+            case .bot:
+                if allowsBot, i == 1 { slots[i] = participant } else if allowsBot { pending.append(participant) }
+            case .guest:
+                slots[i] = .guest(i + 1)
+            }
+        }
+        // Un bot que quedó en el primer cuadro (se borró el perfil de al lado) vuelve a ser el rival.
+        if count == 2, let bot = pending.first, slots[1] == nil { slots[1] = bot }
+        for i in slots.indices where slots[i] == nil {
+            if let free = profiles.first(where: { !slots.contains(.profile($0.id)) }) {
+                slots[i] = .profile(free.id)
+            } else {
+                slots[i] = allowsBot && i == 1 ? .bot(.medium) : .guest(i + 1)
+            }
+        }
+        return slots.compactMap { $0 }
     }
 
     func rememberParticipants(_ participants: [Participant], for key: String) {

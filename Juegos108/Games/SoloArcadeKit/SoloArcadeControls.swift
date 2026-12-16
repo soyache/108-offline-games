@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Botón redondo que se puede mantener presionado (avisa al bajar y al soltar el dedo).
+/// Botón cuadrado que se puede mantener presionado (avisa al bajar y al soltar el dedo).
 /// Varios botones funcionan a la vez con dedos distintos.
 struct SoloArcadeKey: View {
     let symbol: String
@@ -15,23 +15,12 @@ struct SoloArcadeKey: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol)
+            ArcadeSymbol(systemName: symbol)
                 .font(.system(size: diameter * 0.36, weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(isDown ? .black : tint)
                 .frame(width: diameter, height: diameter)
-                .background(
-                    Circle().fill(
-                        LinearGradient(
-                            colors: [tint.opacity(isDown ? 0.8 : 0.45), tint.opacity(isDown ? 0.5 : 0.18)],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
-                )
-                .overlay(Circle().strokeBorder(.white.opacity(isDown ? 0.55 : 0.2), lineWidth: 1.5))
-                .shadow(color: tint.opacity(isDown ? 0.7 : 0.25), radius: isDown ? 14 : 6)
-                .scaleEffect(isDown ? 0.9 : 1)
-                .animation(.spring(duration: 0.15), value: isDown)
-                .contentShape(Circle())
+                .arcadeFrame(tint, lineWidth: 4, fill: isDown ? tint : .black)
+                .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
@@ -48,7 +37,7 @@ struct SoloArcadeKey: View {
                 )
             if let caption {
                 Text(caption)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(Arcade.font(11))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .fixedSize()
@@ -75,12 +64,9 @@ struct SoloArcadeDPad<Engine: SoloArcadeEngine>: View {
     var downName = "Abajo"
 
     var body: some View {
-        let keyDiameter = size * 0.36
+        let keyDiameter = size * 0.33
         let offset = size * 0.33
         ZStack {
-            Circle()
-                .fill(.white.opacity(0.05))
-                .overlay(Circle().strokeBorder(.white.opacity(0.08)))
             key(.up, upSymbol, upName, diameter: keyDiameter).offset(y: -offset)
             key(.down, "chevron.down", downName, diameter: keyDiameter).offset(y: offset)
             key(.left, "chevron.left", "Izquierda", diameter: keyDiameter).offset(x: -offset)
@@ -114,23 +100,21 @@ struct SoloArcadeTrackpad: View {
 
     var body: some View {
         GeometryReader { proxy in
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(
-                    LinearGradient(colors: [tint.opacity(0.16), tint.opacity(0.05)], startPoint: .top, endPoint: .bottom)
-                )
+            Rectangle()
+                .fill(.black)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                    Rectangle()
+                        .strokeBorder(tint, style: StrokeStyle(lineWidth: 3, dash: [9, 6]))
                 )
                 .overlay {
                     VStack(spacing: 6) {
-                        Image(systemName: "arrow.left.and.right")
+                        ArcadeSymbol(systemName: "arrow.left.and.right")
                             .font(.system(size: 22, weight: .heavy))
                         Text(hint)
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .font(Arcade.font(12))
                             .multilineTextAlignment(.center)
                     }
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(tint)
                     .padding(8)
                 }
                 .contentShape(Rectangle())
