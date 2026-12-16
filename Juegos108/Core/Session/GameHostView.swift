@@ -16,7 +16,7 @@ struct GameHostView: View {
 
             if let outcome = session.outcome {
                 ResultOverlay(session: session, outcome: outcome, onRematch: {
-                    withAnimation(.spring(duration: 0.4)) { session.rematch() }
+                    withAnimation(.linear(duration: 0.14)) { session.rematch() }
                 }, onExit: { dismiss() })
                 .transition(.opacity)
                 .zIndex(10)
@@ -33,7 +33,7 @@ struct GameHostView: View {
         .onChange(of: confirmExit) { _, showing in
             session.isPaused = showing
         }
-        .animation(.spring(duration: 0.4), value: session.outcome)
+        .animation(.linear(duration: 0.14), value: session.outcome)
         .arcadeDialog(
             "¿Salir de la partida?", isPresented: $confirmExit, message: "La ronda actual no se guardará.",
             confirm: "Salir", cancel: "Seguir"

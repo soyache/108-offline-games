@@ -59,7 +59,7 @@ struct FoldAwareSplit<Primary: View, Secondary: View>: View {
                 secondary
                 primary
             }
-            .animation(.smooth(duration: 0.35), value: proxy.foldFrame)
+            .animation(.linear(duration: 0.14), value: proxy.foldFrame)
         }
     }
 }

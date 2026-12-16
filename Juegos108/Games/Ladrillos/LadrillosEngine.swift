@@ -38,10 +38,10 @@ enum LadrillosPower: CaseIterable {
 
     var color: Color {
         switch self {
-        case .wide: Color(hex: 0x38D6FF)
-        case .slow: Color(hex: 0xB65CFF)
-        case .multi: Color(hex: 0xFFD23F)
-        case .life: Color(hex: 0xFF5CC8)
+        case .wide: Arcade.cyan
+        case .slow: Arcade.magenta
+        case .multi: Arcade.yellow
+        case .life: Arcade.magenta
         }
     }
 }
@@ -93,7 +93,7 @@ final class LadrillosEngine: SoloArcadeEngine {
     private var paddleFlash = 0.0
     private var levelClearAt: Double?
 
-    init(paddleColor: Color = Color(hex: 0x38D6FF), seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
+    init(paddleColor: Color = Arcade.cyan, seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
         self.paddleColor = paddleColor
         rng = SoloArcadeRandom(seed: seed)
         buildLevel()
@@ -129,7 +129,7 @@ final class LadrillosEngine: SoloArcadeEngine {
     }
 
     private func buildLevel() {
-        let palette: [UInt32] = [0xFF4D5E, 0xFF8A3D, 0xFFD23F, 0xB6F04A, 0x3DDC84, 0x38D6FF, 0x4D8BFF, 0xB65CFF]
+        let palette: [UInt32] = [0xFF2E4D, 0xFF9D00, 0xFFE100, 0x00C853, 0x22E0FF, 0x2038FF, 0xFF3DD8, 0xFFFFFF]
         let w = (Self.width - Self.sideMargin * 2 - Self.brickGap * CGFloat(Self.columns - 1)) / CGFloat(Self.columns)
         bricks = []
         for r in 0..<8 {
@@ -410,50 +410,22 @@ final class LadrillosEngine: SoloArcadeEngine {
 
     func draw(_ ctx: GraphicsContext) {
         let full = CGRect(origin: .zero, size: fieldSize)
-        ctx.fill(
-            Path(full),
-            with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x1A1046), Color(hex: 0x0A1C3A)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: full.maxY)
-            )
-        )
-        // Rejilla de fondo
-        var grid = Path()
-        var gy: CGFloat = 0
-        while gy < full.maxY {
-            grid.move(to: CGPoint(x: 0, y: gy))
-            grid.addLine(to: CGPoint(x: full.maxX, y: gy))
-            gy += 30
-        }
-        var gx: CGFloat = 0
-        while gx < full.maxX {
-            grid.move(to: CGPoint(x: gx, y: 0))
-            grid.addLine(to: CGPoint(x: gx, y: full.maxY))
-            gx += 30
-        }
-        ctx.stroke(grid, with: .color(.white.opacity(0.035)), lineWidth: 1)
+        ctx.fill(Path(full), with: .color(.black))
 
         // Ladrillos
         for brick in bricks where brick.alive {
-            let path = Path(roundedRect: brick.rect, cornerRadius: 4)
-            ctx.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [brick.color, brick.color.opacity(0.65)]),
-                    startPoint: CGPoint(x: brick.rect.minX, y: brick.rect.minY),
-                    endPoint: CGPoint(x: brick.rect.minX, y: brick.rect.maxY)
-                )
-            )
-            ctx.fill(Path(roundedRect: CGRect(x: brick.rect.minX + 3, y: brick.rect.minY + 2, width: brick.rect.width - 6, height: 4), cornerRadius: 2), with: .color(.white.opacity(0.35)))
+            let path = Path(brick.rect)
+            ctx.fill(path, with: .color(brick.color))
+            ctx.fill(Path(CGRect(x: brick.rect.minX, y: brick.rect.maxY - 4, width: brick.rect.width, height: 4)), with: .color(.black.opacity(0.4)))
             if brick.maxHits > 1 {
                 let full = brick.hits == brick.maxHits
-                ctx.stroke(path, with: .color(.white.opacity(full ? 0.85 : 0.35)), lineWidth: 2)
+                ctx.stroke(path, with: .color(full ? .white : Arcade.gray), lineWidth: 3)
                 if !full {
                     var crack = Path()
                     crack.move(to: CGPoint(x: brick.rect.midX - 6, y: brick.rect.minY + 2))
                     crack.addLine(to: CGPoint(x: brick.rect.midX, y: brick.rect.midY))
                     crack.addLine(to: CGPoint(x: brick.rect.midX - 3, y: brick.rect.maxY - 2))
-                    ctx.stroke(crack, with: .color(.black.opacity(0.5)), lineWidth: 1.5)
+                    ctx.stroke(crack, with: .color(.black), lineWidth: 3)
                 }
             }
         }
@@ -462,58 +434,53 @@ final class LadrillosEngine: SoloArcadeEngine {
         for p in particles {
             let age = time - p.born
             let pos = CGPoint(x: p.position.x + p.velocity.dx * CGFloat(age), y: p.position.y + p.velocity.dy * CGFloat(age) + 200 * CGFloat(age * age))
-            let s: CGFloat = 4 * CGFloat(1 - age / 0.6)
-            ctx.fill(Path(CGRect(x: pos.x - s / 2, y: pos.y - s / 2, width: s, height: s)), with: .color(p.color.opacity(1 - age / 0.6)))
+            let s: CGFloat = 4
+            ctx.fill(Path(CGRect(x: pos.x - s / 2, y: pos.y - s / 2, width: s, height: s)), with: .color(p.color))
         }
 
         // Poderes
         for drop in drops {
             let rect = CGRect(x: drop.position.x - 16, y: drop.position.y - 8, width: 32, height: 16)
-            SoloArcadeDraw.glow(ctx, Path(roundedRect: rect, cornerRadius: 8), color: drop.power.color, radius: 8)
-            ctx.draw(
-                Text(drop.power.letter).font(.system(size: 12, weight: .heavy, design: .rounded)).foregroundStyle(.black),
-                at: drop.position
-            )
+            ctx.fill(Path(rect), with: .color(drop.power.color))
         }
 
         // Paleta
         let paddle = CGRect(x: paddleX - paddleWidth / 2, y: Self.paddleY, width: paddleWidth, height: Self.paddleHeight)
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: paddleColor.opacity(0.6 + 0.4 * paddleFlash), radius: 10 + 10 * paddleFlash))
-            layer.fill(
-                Path(roundedRect: paddle, cornerRadius: Self.paddleHeight / 2),
-                with: .linearGradient(Gradient(colors: [.white, paddleColor]), startPoint: CGPoint(x: paddle.minX, y: paddle.minY), endPoint: CGPoint(x: paddle.minX, y: paddle.maxY))
-            )
+        ctx.fill(Path(paddle), with: .color(paddleColor))
+        for x in [paddle.minX, paddle.maxX - 10] {
+            ctx.fill(Path(CGRect(x: x, y: paddle.minY, width: 10, height: paddle.height)), with: .color(.white))
         }
 
         // Pelotas
         let r = Self.ballRadius
         for ball in balls {
-            for (k, p) in ball.trail.enumerated() {
-                let a = Double(k + 1) / Double(ball.trail.count + 1)
-                let rr = r * CGFloat(0.35 + 0.5 * a)
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - rr, y: p.y - rr, width: rr * 2, height: rr * 2)), with: .color(.white.opacity(0.3 * a)))
+            if let p = ball.trail.first {
+                ctx.fill(Path(CGRect(x: p.x - r * 0.5, y: p.y - r * 0.5, width: r, height: r)), with: .color(Arcade.gray))
             }
-            SoloArcadeDraw.glow(ctx, Path(ellipseIn: CGRect(x: ball.position.x - r, y: ball.position.y - r, width: r * 2, height: r * 2)), color: .white, radius: 9)
+            ctx.fill(Path(CGRect(x: ball.position.x - r, y: ball.position.y - r, width: r * 2, height: r * 2)), with: .color(.white))
         }
 
         // Vidas (pelotitas abajo a la izquierda)
         for i in 0..<max(0, lives - 1) where i < 8 {
-            ctx.fill(Path(ellipseIn: CGRect(x: 10 + CGFloat(i) * 14, y: Self.height - 18, width: 9, height: 9)), with: .color(paddleColor.opacity(0.8)))
+            ctx.fill(Path(ellipseIn: CGRect(x: 10 + CGFloat(i) * 14, y: Self.height - 18, width: 9, height: 9)), with: .color(paddleColor))
         }
 
+    }
+
+    func drawText(_ ctx: GraphicsContext) {
+        for drop in drops {
+            ctx.arcadeText(drop.power.letter, size: 13, color: .black, at: drop.position)
+        }
         if ballOnPaddle, !isOver, levelClearAt == nil, banner.map({ time >= $0.until }) ?? true {
-            let pulse = 0.55 + 0.45 * sin(time * 4)
-            ctx.draw(
-                Text("Toca para lanzar").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.white.opacity(pulse)),
-                at: CGPoint(x: Self.width / 2, y: Self.paddleY - 70)
-            )
+            if Int(time * 2.5).isMultiple(of: 2) {
+                ctx.arcadeText("Toca para lanzar", size: 17, color: Arcade.yellow, at: CGPoint(x: Self.width / 2, y: Self.paddleY - 70))
+            }
         }
         if let banner, time < banner.until {
             SoloArcadeDraw.banner(
                 ctx, at: CGPoint(x: Self.width / 2, y: Self.height * 0.62),
                 title: banner.text, size: 30,
-                color: isOver ? Color(hex: 0xFF4D5E) : Theme.accent
+                color: isOver ? Arcade.red : Theme.accent
             )
         }
     }

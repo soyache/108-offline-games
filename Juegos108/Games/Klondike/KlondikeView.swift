@@ -182,7 +182,7 @@ struct KlondikeView: View {
     var body: some View {
         if game.level == nil {
             PuzzleLevelPicker(definition: session.definition, details: { $0.klondikeDetails }) { level in
-                withAnimation(.spring(duration: 0.35)) { game.choose(level) }
+                withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
             FoldAwareSplit(secondaryFraction: 0.3) {
@@ -200,7 +200,7 @@ struct KlondikeView: View {
                     ) {
                         if game.level?.klondikeUndo ?? true {
                             PuzzleActionButton(title: "Deshacer", symbol: "arrow.uturn.backward", isEnabled: game.canUndo) {
-                                withAnimation(.spring(duration: 0.3)) { game.undo() }
+                                withAnimation(.linear(duration: 0.14)) { game.undo() }
                             }
                         }
                         PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
@@ -235,15 +235,15 @@ struct KlondikeTableView: View {
             ZStack(alignment: .topLeading) {
                 // Huecos vacíos.
                 slot(symbol: game.board.stock.isEmpty ? "arrow.clockwise" : nil, frame: layout.stockFrame)
-                    .onTapGesture { withAnimation(.spring(duration: 0.3)) { game.tapStock() } }
+                    .onTapGesture { withAnimation(.linear(duration: 0.14)) { game.tapStock() } }
                 slot(symbol: nil, frame: layout.wasteFrame)
                 ForEach(0..<4, id: \.self) { f in
                     slot(symbol: nil, text: "A", frame: layout.foundationFrame(f))
-                        .onTapGesture { withAnimation(.spring(duration: 0.3)) { game.tapTarget(.foundation(f)) } }
+                        .onTapGesture { withAnimation(.linear(duration: 0.14)) { game.tapTarget(.foundation(f)) } }
                 }
                 ForEach(0..<7, id: \.self) { c in
                     slot(symbol: nil, text: "K", frame: layout.columnFrame(c))
-                        .onTapGesture { withAnimation(.spring(duration: 0.3)) { game.tapTarget(.tableau(c, 0)) } }
+                        .onTapGesture { withAnimation(.linear(duration: 0.14)) { game.tapTarget(.tableau(c, 0)) } }
                 }
 
                 ForEach(layout.placed, id: \.card.id) { item in
@@ -252,7 +252,7 @@ struct KlondikeTableView: View {
                         .position(x: item.frame.midX, y: item.frame.midY)
                         .zIndex(item.z)
                         .onTapGesture {
-                            withAnimation(.spring(duration: 0.32)) {
+                            withAnimation(.linear(duration: 0.14)) {
                                 switch item.pile {
                                 case .stock: game.tapStock()
                                 case .foundation(let f):
@@ -274,30 +274,30 @@ struct KlondikeTableView: View {
                 }
 
                 if game.won {
-                    PuzzleBanner(text: "¡Ganaste!", symbol: "suit.heart.fill", tint: Color(hex: 0xFF5D73))
+                    PuzzleBanner(text: "¡Ganaste!", symbol: "suit.heart.fill", tint: Arcade.red)
                         .frame(width: w, height: h)
                         .zIndex(1000)
                 }
             }
             .frame(width: w, height: h, alignment: .topLeading)
-            .animation(.spring(duration: 0.32), value: game.board.moves)
-            .animation(.spring(duration: 0.3), value: game.won)
+            .animation(.linear(duration: 0.14), value: game.board.moves)
+            .animation(.linear(duration: 0.14), value: game.won)
         }
     }
 
     private func slot(symbol: String?, text: String? = nil, frame: CGRect) -> some View {
-        RoundedRectangle(cornerRadius: frame.width * 0.12, style: .continuous)
-            .strokeBorder(.white.opacity(0.22), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: frame.width * 0.12, style: .continuous))
+        Rectangle()
+            .strokeBorder(Arcade.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            .background(Arcade.darkGreen.opacity(0.5))
             .overlay {
                 if let symbol {
-                    Image(systemName: symbol)
+                    ArcadeSymbol(systemName: symbol)
                         .font(.system(size: frame.width * 0.32, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(Arcade.green)
                 } else if let text {
                     Text(text)
-                        .font(.system(size: frame.width * 0.36, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.18))
+                        .font(Arcade.font(frame.width * 0.36))
+                        .foregroundStyle(Arcade.green)
                 }
             }
             .frame(width: frame.width, height: frame.height)
@@ -381,49 +381,69 @@ struct KlondikeCardView: View {
     var selected = false
 
     var body: some View {
-        let radius = width * 0.12
         ZStack {
             if card.faceUp {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(LinearGradient(colors: [.white, Color(hex: 0xEEF0FA)], startPoint: .top, endPoint: .bottom))
-                let ink = card.isRed ? Color(hex: 0xE23A55) : Color(hex: 0x1E2340)
-                VStack(alignment: .leading, spacing: -width * 0.04) {
+                Rectangle()
+                    .fill(.white)
+                let ink = card.isRed ? Color(hex: 0xD8002A) : Color.black
+                VStack(alignment: .leading, spacing: 0) {
                     Text(card.rankText)
-                        .font(.system(size: width * 0.34, weight: .heavy, design: .rounded))
-                    Text(card.suitSymbol)
-                        .font(.system(size: width * 0.26))
+                        .font(Arcade.font(width * 0.34))
+                    KlondikeSuit(suit: card.suit).frame(width: width * 0.26, height: width * 0.26)
                 }
                 .foregroundStyle(ink)
                 .padding(.leading, width * 0.08)
                 .padding(.top, width * 0.04)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                Text(card.suitSymbol)
-                    .font(.system(size: width * 0.55))
-                    .foregroundStyle(ink.opacity(0.9))
+                KlondikeSuit(suit: card.suit)
+                    .frame(width: width * 0.5, height: width * 0.5)
+                    .foregroundStyle(ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, width * 0.08)
-                    .padding(.bottom, width * 0.02)
+                    .padding(.bottom, width * 0.08)
             } else {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: 0x7A3DFF), Color(hex: 0x3B3FCF)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                RoundedRectangle(cornerRadius: radius * 0.7, style: .continuous)
-                    .strokeBorder(.white.opacity(0.35), lineWidth: max(1, width * 0.025))
-                    .padding(width * 0.08)
-                Image(systemName: "suit.diamond.fill")
-                    .font(.system(size: width * 0.3))
-                    .foregroundStyle(.white.opacity(0.3))
+                Rectangle()
+                    .fill(Arcade.red)
+                Rectangle()
+                    .strokeBorder(.white, lineWidth: max(2, width * 0.04))
+                    .padding(width * 0.06)
+                KlondikeSuit(suit: 2)
+                    .frame(width: width * 0.4, height: width * 0.4)
+                    .foregroundStyle(Arcade.yellow)
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(selected ? Theme.accent : Color.black.opacity(0.18), lineWidth: selected ? 3 : 0.8)
+            Rectangle()
+                .strokeBorder(selected ? Arcade.cyan : Color.black, lineWidth: selected ? 5 : 2)
         )
-        .shadow(color: selected ? Theme.accent.opacity(0.7) : .black.opacity(0.3), radius: selected ? 8 : 2, y: 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.faceUp ? "\(card.rankText) de \(Self.suitName(card.suit))" : "Carta boca abajo")
     }
 
     static func suitName(_ suit: Int) -> String {
         ["picas", "corazones", "diamantes", "tréboles"][suit]
+    }
+}
+
+/// Palo de la baraja en píxeles: 0 picas, 1 corazones, 2 diamantes, 3 tréboles.
+struct KlondikeSuit: Shape {
+    let suit: Int
+
+    private static let sprites = [
+        ["...#...", "..###..", ".#####.", "#######", "#######", "...#...", "..###.."],
+        [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
+        ["...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."],
+        ["..###..", "..###..", "##.#.##", "#######", "##.#.##", "...#...", "..###.."],
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        let px = min(rect.width, rect.height) / 7
+        var path = Path()
+        for (y, row) in Self.sprites[suit].enumerated() {
+            for (x, c) in row.enumerated() where c == "#" {
+                path.addRect(CGRect(x: rect.minX + CGFloat(x) * px, y: rect.minY + CGFloat(y) * px, width: px + 0.2, height: px + 0.2))
+            }
+        }
+        return path
     }
 }

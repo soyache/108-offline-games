@@ -173,7 +173,7 @@ struct TanksView: View {
         // desbordaban y el marcador quedaba debajo del botón de salir.
         FoldAwareSplit(secondaryFraction: 0.56) {
             TanksBattlefield(game: game)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .arcadeFrame(Arcade.blue, lineWidth: 4)
                 .padding(10)
         } secondary: {
             VStack(spacing: 10) {
@@ -207,15 +207,15 @@ private struct TanksControls: View {
                 Spacer(minLength: 0)
             }
             row(title: "Ángulo", value: "\(Int(game.angle[i].rounded()))°", minus: { game.nudge(angle: game.angle[i] <= 90 ? -1 : 1) }, plus: { game.nudge(angle: game.angle[i] <= 90 ? 1 : -1) }) {
-                Slider(value: $game.angle[i], in: 0...180, step: 1)
+                ArcadeSlider(value: $game.angle[i], range: 0...180, color: color)
             }
             row(title: "Potencia", value: "\(Int(game.power[i].rounded()))", minus: { game.nudge(power: -1) }, plus: { game.nudge(power: 1) }) {
-                Slider(value: $game.power[i], in: 5...100, step: 1)
+                ArcadeSlider(value: $game.power[i], range: 5...100, color: color)
             }
             Button {
                 game.fire()
             } label: {
-                Label("¡Fuego!", systemImage: "flame.fill")
+                ArcadeLabel("¡Fuego!", systemImage: "flame.fill")
             }
             .buttonStyle(PrimaryButtonStyle(color: color))
         }
@@ -230,20 +230,19 @@ private struct TanksControls: View {
     private var windBadge: some View {
         let w = game.world.wind
         return HStack(spacing: 6) {
-            Image(systemName: "wind")
+            ArcadeSymbol(systemName: "wind")
             if w == 0 {
                 Text("Sin viento")
             } else {
-                Image(systemName: w > 0 ? "arrow.right" : "arrow.left")
+                ArcadeSymbol(systemName: w > 0 ? "arrow.right" : "arrow.left")
                 Text("\(Int(abs(w)))")
-                    .contentTransition(.numericText())
             }
         }
-        .font(.system(.subheadline, design: .rounded).weight(.bold))
+        .font(Arcade.font(13))
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.white.opacity(0.1), in: Capsule())
+        .arcadeFrame(Arcade.cyan)
         .accessibilityLabel(w == 0 ? "Sin viento" : "Viento \(Int(abs(w))) hacia la \(w > 0 ? "derecha" : "izquierda")")
     }
 
@@ -251,12 +250,11 @@ private struct TanksControls: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(Arcade.font(10))
                     .foregroundStyle(Theme.secondaryText)
                 Text(value)
-                    .font(.system(.headline, design: .rounded).weight(.heavy))
+                    .font(Arcade.font(17))
                     .foregroundStyle(.white)
-                    .monospacedDigit()
             }
             .frame(width: 70, alignment: .leading)
             stepButton("minus", action: minus)
@@ -267,11 +265,12 @@ private struct TanksControls: View {
 
     private func stepButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            ArcadeSymbol(systemName: symbol)
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(.white)
-                .frame(width: 32, height: 32)
-                .background(.white.opacity(0.12), in: Circle())
+                .frame(width: 40, height: 40)
+                .arcadeFrame(.white)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -289,6 +288,8 @@ private struct TanksBattlefield: View {
                 Canvas { ctx, size in
                     draw(ctx, size: size, map: TanksScreenMap(size: size), now: timeline.date)
                 }
+                .pixelated(3)
+                .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             .gesture(
@@ -303,19 +304,17 @@ private struct TanksBattlefield: View {
     private func draw(_ ctx: GraphicsContext, size: CGSize, map: TanksScreenMap, now: Date) {
         let world = game.world
         // Cielo
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
-            Gradient(colors: [Color(hex: 0x14204A), Color(hex: 0x5B3C7A), Color(hex: 0xF08A5D)]),
-            startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
         // Estrellas y luna fijas
         for k in 0..<28 {
             let x = CGFloat((k * 137) % 997) / 997 * size.width
             let y = CGFloat((k * 61) % 383) / 383 * size.height * 0.4
-            let r: CGFloat = k % 5 == 0 ? 1.6 : 1
-            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.6)))
+            let r: CGFloat = 1.5
+            ctx.fill(Path( CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white))
         }
         let moon = CGPoint(x: size.width * 0.82, y: size.height * 0.16)
         let mr = min(size.width, size.height) * 0.06
-        ctx.fill(Path(ellipseIn: CGRect(x: moon.x - mr, y: moon.y - mr, width: mr * 2, height: mr * 2)), with: .color(Color(hex: 0xFFF1C9).opacity(0.9)))
+        ctx.fill(Path(ellipseIn: CGRect(x: moon.x - mr, y: moon.y - mr, width: mr * 2, height: mr * 2)), with: .color(Arcade.yellow))
 
         // Montañas lejanas
         var far = Path()
@@ -326,7 +325,7 @@ private struct TanksBattlefield: View {
             far.addLine(to: CGPoint(x: x, y: y))
         }
         far.addLine(to: CGPoint(x: size.width, y: size.height))
-        ctx.fill(far, with: .color(Color(hex: 0x2B1E46).opacity(0.7)))
+        ctx.fill(far, with: .color(Arcade.darkBlue))
 
         // Terreno
         var ground = Path()
@@ -338,22 +337,20 @@ private struct TanksBattlefield: View {
         ground.addLine(to: CGPoint(x: size.width, y: map.toScreen(CGPoint(x: TanksWorld.width, y: world.heights[TanksWorld.columns])).y))
         ground.addLine(to: CGPoint(x: size.width, y: size.height))
         ground.closeSubpath()
-        ctx.fill(ground, with: .linearGradient(
-            Gradient(colors: [Color(hex: 0x4E8C3A), Color(hex: 0x6B4A2B), Color(hex: 0x3A2716)]),
-            startPoint: CGPoint(x: 0, y: size.height * 0.4), endPoint: CGPoint(x: 0, y: size.height)))
+        ctx.fill(ground, with: .color(Arcade.darkGreen))
         var edge = Path()
         for i in 0...TanksWorld.columns {
             let p = map.toScreen(CGPoint(x: CGFloat(i) * TanksWorld.columnWidth, y: world.heights[i]))
             if i == 0 { edge.move(to: p) } else { edge.addLine(to: p) }
         }
-        ctx.stroke(edge, with: .color(Color(hex: 0x8EE05A)), lineWidth: max(2, 3 * map.scale))
+        ctx.stroke(edge, with: .color(Arcade.green), lineWidth: max(6, 5 * map.scale))
 
         // Tiro anterior (guía tenue)
         for i in 0..<2 {
             guard let s = game.lastShot[i], s.points.count > 1 else { continue }
             var path = Path()
             path.addLines(s.points.map(map.toScreen))
-            ctx.stroke(path, with: .color(game.session.players[i].color.opacity(0.22)), style: StrokeStyle(lineWidth: 1.5, dash: [3, 6]))
+            ctx.stroke(path, with: .color(game.session.players[i].color.opacity(0.6)), style: StrokeStyle(lineWidth: 3, dash: [3, 9]))
         }
 
         // Tanques
@@ -366,11 +363,10 @@ private struct TanksBattlefield: View {
             let head = map.toScreen(s.points[n])
             var trail = Path()
             trail.addLines(s.points[max(0, n - 30)...n].map(map.toScreen))
-            ctx.stroke(trail, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            let r = max(3, 5 * map.scale)
+            ctx.stroke(trail, with: .color(Arcade.orange), style: StrokeStyle(lineWidth: 3, lineCap: .square))
+            let r = max(4, 5 * map.scale)
             ctx.drawLayer { layer in
-                layer.addFilter(.shadow(color: Color(hex: 0xFFC733), radius: 8))
-                layer.fill(Path(ellipseIn: CGRect(x: head.x - r, y: head.y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0xFFE08A)))
+                layer.fill(Path(ellipseIn: CGRect(x: head.x - r, y: head.y - r, width: r * 2, height: r * 2)), with: .color(Arcade.yellow))
             }
         }
 
@@ -379,12 +375,12 @@ private struct TanksBattlefield: View {
             let t = min(1, max(0, now.timeIntervalSince(e.start) / TanksGame.explosionDuration))
             let c = map.toScreen(e.point)
             let r = TanksWorld.blastRadius * map.scale * CGFloat(0.4 + 0.9 * t)
-            ctx.drawLayer { layer in
-                layer.addFilter(.blur(radius: 4))
-                layer.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                           with: .radialGradient(Gradient(colors: [.white, Color(hex: 0xFFC733), Color(hex: 0xFF4D2E).opacity(0)]),
-                                                 center: c, startRadius: 0, endRadius: r))
+            func ring(_ k: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: c.x - r * k, y: c.y - r * k, width: r * 2 * k, height: r * 2 * k))
             }
+            ctx.fill(ring(1), with: .color(Arcade.red))
+            ctx.fill(ring(0.7), with: .color(Arcade.yellow))
+            ctx.fill(ring(0.35), with: .color(.white))
         }
     }
 
@@ -403,18 +399,18 @@ private struct TanksBattlefield: View {
         let tip = CGPoint(x: base.x + cos(a) * r * 1.6, y: base.y - sin(a) * r * 1.6)
         var barrel = Path()
         barrel.move(to: base); barrel.addLine(to: tip)
-        ctx.stroke(barrel, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: max(3, r * 0.32), lineCap: .round))
+        ctx.stroke(barrel, with: .color(.white), style: StrokeStyle(lineWidth: max(3, r * 0.32), lineCap: .square))
         // Torreta
         ctx.fill(Path(ellipseIn: CGRect(x: center.x - r * 0.55, y: center.y - r * 0.85, width: r * 1.1, height: r * 1.1)), with: .color(color))
         // Cuerpo y orugas
         let body = CGRect(x: center.x - r, y: center.y - r * 0.35, width: r * 2, height: r * 0.7)
-        ctx.fill(Path(roundedRect: body, cornerRadius: r * 0.3), with: .color(color))
+        ctx.fill(Path(body), with: .color(color))
         let tracks = CGRect(x: center.x - r * 1.1, y: center.y + r * 0.2, width: r * 2.2, height: r * 0.45)
-        ctx.fill(Path(roundedRect: tracks, cornerRadius: r * 0.22), with: .color(Color(hex: 0x22252B)))
+        ctx.fill(Path(tracks), with: .color(Arcade.gray))
         for k in 0..<4 {
             let wx = tracks.minX + tracks.width * (CGFloat(k) + 0.5) / 4
             let wr = r * 0.13
-            ctx.fill(Path(ellipseIn: CGRect(x: wx - wr, y: tracks.midY - wr, width: wr * 2, height: wr * 2)), with: .color(.white.opacity(0.4)))
+            ctx.fill(Path(ellipseIn: CGRect(x: wx - wr, y: tracks.midY - wr, width: wr * 2, height: wr * 2)), with: .color(.black))
         }
         // Turno: flecha arriba del tanque
         if i == game.current && game.phase == .aiming {
@@ -427,12 +423,12 @@ private struct TanksBattlefield: View {
             ctx.fill(arrow, with: .color(player.color))
         }
         // Barra de vida
-        let barW = r * 2.4, barH = max(4, r * 0.22)
+        let barW = r * 2.4, barH = max(6, r * 0.25)
         let bar = CGRect(x: center.x - barW / 2, y: center.y - r * 1.6, width: barW, height: barH)
-        ctx.fill(Path(roundedRect: bar, cornerRadius: barH / 2), with: .color(.black.opacity(0.4)))
+        ctx.fill(Path(bar), with: .color(.white))
         let frac = CGFloat(world.hp[i]) / CGFloat(TanksWorld.maxHP)
-        let hpColor: Color = frac > 0.5 ? Color(hex: 0x3DDC84) : (frac > 0.25 ? Color(hex: 0xFFD23F) : Color(hex: 0xFF4D5E))
-        ctx.fill(Path(roundedRect: CGRect(x: bar.minX, y: bar.minY, width: bar.width * frac, height: barH), cornerRadius: barH / 2), with: .color(hpColor))
+        let hpColor: Color = frac > 0.5 ? Arcade.green : (frac > 0.25 ? Arcade.yellow : Arcade.red)
+        ctx.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: bar.width * frac, height: barH)), with: .color(hpColor))
     }
 }
 

@@ -11,9 +11,15 @@ struct AirHockeyView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { timeline in
-            Canvas { ctx, size in
-                engine.step(now: timeline.date, size: size)
-                engine.draw(ctx, size: size, now: timeline.date)
+            ZStack {
+                Canvas { ctx, size in
+                    engine.step(now: timeline.date, size: size)
+                    engine.draw(ctx, size: size, now: timeline.date)
+                }
+                .pixelated(4)
+                Canvas { [date = timeline.date] ctx, size in
+                    engine.drawText(ctx, size: size, now: date)
+                }
             }
         }
         .overlay {

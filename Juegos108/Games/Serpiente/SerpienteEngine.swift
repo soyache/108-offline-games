@@ -49,7 +49,7 @@ final class SerpienteEngine: SoloArcadeEngine {
     private var deathTime: Double?
     private var popups: [(text: String, at: CGPoint, born: Double)] = []
 
-    init(color: Color = Color(hex: 0x3DDC84), seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
+    init(color: Color = Arcade.green, seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
         self.color = color
         rng = SoloArcadeRandom(seed: seed)
         let y = Self.rows / 2
@@ -196,27 +196,27 @@ final class SerpienteEngine: SoloArcadeEngine {
     func draw(_ ctx: GraphicsContext) {
         let cell = Self.cell
         // Tablero a cuadros
-        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Color(hex: 0x0F2A1E)))
+        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(.black))
         var checker = Path()
         for y in 0..<Self.rows {
             for x in 0..<Self.columns where (x + y).isMultiple(of: 2) {
                 checker.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
             }
         }
-        ctx.fill(checker, with: .color(Color(hex: 0x14361F)))
+        ctx.fill(checker, with: .color(Color(hex: 0x002E16)))
 
         // Manzana
         let f = center(food)
-        let bob = CGFloat(sin(time * 5)) * 1.2
-        SoloArcadeDraw.glow(ctx, Path(ellipseIn: CGRect(x: f.x - 9, y: f.y - 8 + bob, width: 18, height: 17)), color: Color(hex: 0xFF4D5E), radius: 8)
-        ctx.fill(Path(ellipseIn: CGRect(x: f.x - 5, y: f.y - 5 + bob, width: 5, height: 4)), with: .color(.white.opacity(0.6)))
+        let bob: CGFloat = Int(time * 3).isMultiple(of: 2) ? 0 : 2
+        ctx.fill(Path(ellipseIn: CGRect(x: f.x - 9, y: f.y - 8 + bob, width: 18, height: 17)), with: .color(Arcade.red))
+        ctx.fill(Path(ellipseIn: CGRect(x: f.x - 5, y: f.y - 5 + bob, width: 5, height: 4)), with: .color(.white))
         var leaf = Path()
         leaf.addEllipse(in: CGRect(x: f.x + 1, y: f.y - 13 + bob, width: 8, height: 5))
-        ctx.fill(leaf, with: .color(Color(hex: 0x3DDC84)))
+        ctx.fill(leaf, with: .color(Arcade.green))
         var stem = Path()
         stem.move(to: CGPoint(x: f.x, y: f.y - 7 + bob))
         stem.addLine(to: CGPoint(x: f.x + 1, y: f.y - 12 + bob))
-        ctx.stroke(stem, with: .color(Color(hex: 0x6B4226)), lineWidth: 2)
+        ctx.stroke(stem, with: .color(Arcade.orange), lineWidth: 2)
 
         // Estrella dorada
         if let bonus {
@@ -225,7 +225,7 @@ final class SerpienteEngine: SoloArcadeEngine {
             let visible = remaining > 2 || Int(time * 8).isMultiple(of: 2)
             if visible {
                 let star = SoloArcadeDraw.star(center: b, outer: 11, inner: 5, rotation: time * 1.5)
-                SoloArcadeDraw.glow(ctx, star, color: Color(hex: 0xFFD23F), radius: 10)
+                ctx.fill(star, with: .color(Arcade.yellow))
             }
         }
 
@@ -251,20 +251,20 @@ final class SerpienteEngine: SoloArcadeEngine {
         var path = Path()
         path.addLines(points)
         let dead = isOver && deathTime != nil
-        let main = dead ? Color(hex: 0x8A8FA8) : color
-        ctx.stroke(path, with: .color(.black.opacity(0.35)), style: StrokeStyle(lineWidth: cell * 0.86, lineCap: .round, lineJoin: .round))
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: main.opacity(0.55), radius: 8))
-            layer.stroke(path, with: .color(main), style: StrokeStyle(lineWidth: cell * 0.74, lineCap: .round, lineJoin: .round))
-        }
-        ctx.stroke(path, with: .color(.white.opacity(0.22)), style: StrokeStyle(lineWidth: cell * 0.22, lineCap: .round, lineJoin: .round))
+        let main = dead ? Arcade.gray : color
+        ctx.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: cell * 0.86, lineCap: .square, lineJoin: .miter))
+        ctx.stroke(path, with: .color(main), style: StrokeStyle(lineWidth: cell * 0.74, lineCap: .square, lineJoin: .miter))
+        // Escamas: un cuadrito negro en cada casilla del cuerpo.
+        var scales = Path()
+        for p in points.dropFirst(2) { scales.addRect(CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)) }
+        ctx.fill(scales, with: .color(.black))
 
         // Cabeza con ojos
         if let head = points.first {
             let d = direction
             let forward = CGPoint(x: CGFloat(d.x), y: CGFloat(d.y))
             let side = CGPoint(x: -forward.y, y: forward.x)
-            ctx.fill(Path(ellipseIn: CGRect(x: head.x - cell * 0.45, y: head.y - cell * 0.45, width: cell * 0.9, height: cell * 0.9)), with: .color(main))
+            ctx.fill(Path(CGRect(x: head.x - cell * 0.45, y: head.y - cell * 0.45, width: cell * 0.9, height: cell * 0.9)), with: .color(main))
             for s: CGFloat in [-1, 1] {
                 let e = CGPoint(x: head.x + forward.x * 4 + side.x * 5 * s, y: head.y + forward.y * 4 + side.y * 5 * s)
                 ctx.fill(Path(ellipseIn: CGRect(x: e.x - 3.5, y: e.y - 3.5, width: 7, height: 7)), with: .color(.white))
@@ -273,14 +273,17 @@ final class SerpienteEngine: SoloArcadeEngine {
             }
         }
 
+    }
+
+    func drawText(_ ctx: GraphicsContext) {
         // Puntos flotantes
         for popup in popups {
             let age = time - popup.born
             guard age < 0.8 else { continue }
             ctx.draw(
                 Text(popup.text)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Theme.accent.opacity(1 - age / 0.8)),
+                    .font(Arcade.font(16))
+                    .foregroundStyle(Theme.accent),
                 at: CGPoint(x: popup.at.x, y: popup.at.y - 14 - CGFloat(age) * 30)
             )
         }
@@ -288,9 +291,9 @@ final class SerpienteEngine: SoloArcadeEngine {
         if startDelay > 0 {
             SoloArcadeDraw.banner(ctx, at: CGPoint(x: fieldSize.width / 2, y: fieldSize.height * 0.32), title: "¡Vamos!", subtitle: "Desliza o usa las flechas", size: 34, color: Theme.accent)
         }
-        if dead {
-            ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Color(hex: 0xFF4D5E).opacity(max(0, 0.35 - (time - (deathTime ?? time))))))
-            SoloArcadeDraw.banner(ctx, at: CGPoint(x: fieldSize.width / 2, y: fieldSize.height * 0.4), title: "¡Choque!", size: 36, color: Color(hex: 0xFF4D5E))
+        if isOver && deathTime != nil {
+            if time - (deathTime ?? time) < 0.12 { ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Arcade.red)) }
+            SoloArcadeDraw.banner(ctx, at: CGPoint(x: fieldSize.width / 2, y: fieldSize.height * 0.4), title: "¡Choque!", size: 36, color: Arcade.red)
         }
     }
 }
