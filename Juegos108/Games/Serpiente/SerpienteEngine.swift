@@ -45,7 +45,8 @@ final class SerpienteEngine: SoloArcadeEngine {
     private var rng: SoloArcadeRandom
     private var stepTimer = 0.0
     private var time = 0.0
-    private var startDelay = 0.9
+    /// La serpiente espera quieta hasta la primera flecha.
+    private(set) var waiting = true
     private var deathTime: Double?
     private var popups: [(text: String, at: CGPoint, born: Double)] = []
 
@@ -73,10 +74,7 @@ final class SerpienteEngine: SoloArcadeEngine {
     func update(dt: Double) {
         time += dt
         guard !isOver else { return }
-        if startDelay > 0 {
-            startDelay -= dt
-            return
-        }
+        if waiting { return }
         if bonus != nil, time > bonusUntil { bonus = nil }
         stepTimer += dt
         while stepTimer >= stepInterval, !isOver {
@@ -160,6 +158,7 @@ final class SerpienteEngine: SoloArcadeEngine {
 
     func turn(_ newDirection: SerpientePoint) {
         guard !isOver else { return }
+        waiting = false
         let last = turns.last ?? direction
         guard newDirection != last, newDirection != -last, turns.count < 2 else { return }
         turns.append(newDirection)
@@ -177,6 +176,8 @@ final class SerpienteEngine: SoloArcadeEngine {
 
     func fieldSwipe(_ direction: SoloArcadeButton) { press(direction) }
 
+    func fieldTap() { waiting = false }
+
     /// Solo para pruebas.
     func load(body: [SerpientePoint], direction: SerpientePoint, food: SerpientePoint) {
         self.body = body
@@ -184,7 +185,7 @@ final class SerpienteEngine: SoloArcadeEngine {
         self.direction = direction
         self.food = food
         self.turns = []
-        self.startDelay = 0
+        self.waiting = false
     }
 
     // MARK: Dibujo
@@ -288,8 +289,8 @@ final class SerpienteEngine: SoloArcadeEngine {
             )
         }
 
-        if startDelay > 0 {
-            SoloArcadeDraw.banner(ctx, at: CGPoint(x: fieldSize.width / 2, y: fieldSize.height * 0.32), title: "¡Vamos!", subtitle: "Desliza o usa las flechas", size: 34, color: Theme.accent)
+        if waiting {
+            SoloArcadeDraw.banner(ctx, at: CGPoint(x: fieldSize.width / 2, y: fieldSize.height * 0.32), title: "¿Listo?", subtitle: "Desliza o usa las flechas", size: 34, color: Theme.accent)
         }
         if isOver && deathTime != nil {
             if time - (deathTime ?? time) < 0.12 { ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Arcade.red)) }
