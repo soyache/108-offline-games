@@ -30,7 +30,10 @@ struct AirHockeyView: View {
         .padding(8)
         .onAppear {
             engine.onGameOver = { [session] winner, scores in
-                session.finish(winner: winner, scores: scores)
+                Task {
+                    guard await session.wait(.zero) else { return }
+                    session.finish(winner: winner, scores: scores)
+                }
             }
         }
         .accessibilityElement()

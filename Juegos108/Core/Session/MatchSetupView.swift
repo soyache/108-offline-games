@@ -65,6 +65,8 @@ struct MatchSetupView: View {
             }
         }
         .onAppear(perform: loadDefaults)
+        // Si borran un perfil desde la otra pestaña, su cuadro se vuelve a llenar.
+        .onChange(of: store.profiles.map(\.id)) { loadDefaults() }
     }
 
     // MARK: Partes
@@ -89,7 +91,7 @@ struct MatchSetupView: View {
 
     /// Cuadro de un jugador. Al tocarlo, la lista de abajo elige para él.
     private func slotBox(_ index: Int) -> some View {
-        let player = store.resolve(slots[index])
+        let player = store.resolve(slots)[index]
         let isActive = index == activeSlot
         return Button {
             Haptics.selection()
@@ -224,36 +226,17 @@ struct MatchSetupView: View {
     private var memoryKey: String { definition.mode.rawValue }
 
     private func loadDefaults() {
-        guard slots.isEmpty else { return }
-        let count = definition.mode.playerCount
-        let validIDs = Set(store.profiles.map(\.id))
-        var result = (store.lastParticipants[memoryKey] ?? []).filter { participant in
-            switch participant {
-            case .profile(let id): return validIDs.contains(id)
-            case .bot: return definition.supportsBots
-            case .guest: return true
-            }
-        }
-        // Rellenar con perfiles no usados, luego bot o invitado.
-        var unused = store.profiles.map { Participant.profile($0.id) }.filter { !result.contains($0) }
-        while result.count < count {
-            if !unused.isEmpty {
-                result.append(unused.removeFirst())
-            } else if definition.supportsBots, definition.mode == .duel, result.count == 1 {
-                result.append(.bot(.medium))
-            } else {
-                result.append(.guest(result.count + 1))
-            }
-        }
-        slots = Array(result.prefix(count))
-        activeSlot = count - 1
+        let chosen = slots.isEmpty ? store.lastParticipants[memoryKey] ?? [] : slots
+        let next = store.defaultParticipants(for: definition, last: chosen)
+        if slots.isEmpty { activeSlot = next.count - 1 }
+        if next != slots { slots = next }
     }
 
     private func start() {
         guard isValid else { return }
         Haptics.hit()
         store.rememberParticipants(slots, for: memoryKey)
-        let players = slots.map { store.resolve($0) }
+        let players = store.resolve(slots)
         onStart(GameSession(definition: definition, players: players, store: store))
     }
 }

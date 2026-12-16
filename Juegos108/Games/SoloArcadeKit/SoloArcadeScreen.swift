@@ -263,7 +263,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
         guard engine.isOver, session.isPlaying, clock.markReported() else { return }
         let finalScore = engine.score
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1300))
+            guard await session.wait(.milliseconds(1300)) else { return }
             session.finishSolo(score: finalScore)
         }
     }

@@ -37,7 +37,7 @@ final class DotsAndBoxesGame {
             isOver = true
             let a = board.score(of: 0), b = board.score(of: 1)
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 if a == b {
                     session.finishDraw(scores: [a, b])
                 } else {
@@ -64,8 +64,9 @@ final class DotsAndBoxesGame {
                 DotsAndBoxesAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
             // Más rápido cuando está tomando una cadena de cuadros.
-            try? await Task.sleep(for: .milliseconds(bonusTurn ? 380 : Int.random(in: 550...800)))
+            guard await session.wait(.milliseconds(bonusTurn ? 380 : Int.random(in: 550...800))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             guard !isOver, current == me, board == snapshot, let move else { return }
             draw(move)
         }

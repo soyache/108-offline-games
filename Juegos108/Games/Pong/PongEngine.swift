@@ -24,7 +24,7 @@ final class PongEngine {
     // Estado
     private var ball = CGPoint.zero // (u, v)
     private var vel = CGVector.zero
-    private var paddle: [CGFloat] = [0, 0] // centro en v
+    private(set) var paddle: [CGFloat] = [0, 0] // centro en v
     private var serveAt: Date?
     private var serveToward = 0
     private var lastTime: Date?
@@ -77,6 +77,10 @@ final class PongEngine {
             resetBall()
             serveAt = now.addingTimeInterval(1.4)
             paddle = [W / 2, W / 2]
+        }
+        // Tras una pausa, el saque espera lo que le faltaba.
+        if let lastTime, now.timeIntervalSince(lastTime) > 0.25 {
+            serveAt = serveAt?.addingTimeInterval(now.timeIntervalSince(lastTime))
         }
         let dt = CGFloat(min(max(now.timeIntervalSince(lastTime ?? now), 0), 1.0 / 30.0))
         lastTime = now
@@ -182,9 +186,9 @@ final class PongEngine {
     private func movePaddles(_ dt: CGFloat) {
         var humanTarget: [CGFloat?] = [nil, nil]
         for t in touches {
-            let f = toField(t.location)
-            let side = f.x < L / 2 ? 0 : 1
-            humanTarget[side] = f.y
+            // El dedo es de quien empezó a tocar en su mitad, aunque después cruce la red.
+            let side = toField(t.began).x < L / 2 ? 0 : 1
+            humanTarget[side] = toField(t.location).y
         }
         let half = paddleLength / 2
         for i in 0..<2 {

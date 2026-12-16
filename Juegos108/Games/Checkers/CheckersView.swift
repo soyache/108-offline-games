@@ -72,7 +72,7 @@ final class CheckersGame {
                 : "\(session.players[next].name) se quedó sin movimientos"
             let winner = current
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finish(winner: winner, scores: [board.count(of: 0), board.count(of: 1)])
             }
         } else if board.isDrawByQuietMoves {
@@ -80,7 +80,7 @@ final class CheckersGame {
             legal = []
             resultText = "\(CheckersBoard.drawLimit) jugadas sin capturas: empate"
             Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+                guard await session.wait(.milliseconds(1200)) else { return }
                 session.finishDraw()
             }
         } else {
@@ -98,12 +98,13 @@ final class CheckersGame {
             let search = Task.detached(priority: .userInitiated) {
                 CheckersAI.move(on: snapshot, me: me, difficulty: difficulty)
             }
-            try? await Task.sleep(for: .milliseconds(Int.random(in: 550...850)))
+            guard await session.wait(.milliseconds(Int.random(in: 550...850))) else { return }
             let move = await search.value
+            guard await session.wait(.zero) else { return }
             guard !isOver, current == me, board == snapshot, let move else { return }
             // Mostrar qué ficha va a mover antes de moverla.
             selected = move.from
-            try? await Task.sleep(for: .milliseconds(300))
+            guard await session.wait(.milliseconds(300)) else { return }
             guard !isOver, current == me, board == snapshot else { return }
             play(move)
         }

@@ -80,7 +80,7 @@ final class TanksGame {
         phase = .flying
         Haptics.thud()
         Task {
-            try? await Task.sleep(for: .seconds(shotAnimDuration))
+            guard await session.wait(.seconds(shotAnimDuration)) else { return }
             impact(s)
         }
     }
@@ -95,7 +95,7 @@ final class TanksGame {
         }
         shot = nil
         Task {
-            try? await Task.sleep(for: .seconds(s.impactPoint == nil ? 0.3 : Self.explosionDuration + 0.4))
+            guard await session.wait(.seconds(s.impactPoint == nil ? 0.3 : Self.explosionDuration + 0.4)) else { return }
             explosion = nil
             nextTurn()
         }
@@ -127,7 +127,7 @@ final class TanksGame {
                 var g = SystemRandomNumberGenerator()
                 return TanksAI.aim(world: w, shooter: me, difficulty: difficulty, using: &g)
             }.value
-            try? await Task.sleep(for: .milliseconds(500))
+            guard await session.wait(.milliseconds(500)) else { return }
             guard phase == .aiming, current == me else { return }
             // Mueve el cañón poco a poco para que se vea "apuntando".
             let steps = 14
@@ -136,9 +136,9 @@ final class TanksGame {
                 let t = Double(k) / Double(steps)
                 angle[me] = a0 + (aim.angle - a0) * t
                 power[me] = p0 + (aim.power - p0) * t
-                try? await Task.sleep(for: .milliseconds(40))
+                guard await session.wait(.milliseconds(40)) else { return }
             }
-            try? await Task.sleep(for: .milliseconds(250))
+            guard await session.wait(.milliseconds(250)) else { return }
             guard phase == .aiming, current == me else { return }
             launch(angle: aim.angle, power: aim.power)
         }
@@ -206,7 +206,7 @@ private struct TanksControls: View {
                 windBadge
                 Spacer(minLength: 0)
             }
-            row(title: "Ángulo", value: "\(Int(game.angle[i].rounded()))°", minus: { game.nudge(angle: game.angle[i] <= 90 ? -1 : 1) }, plus: { game.nudge(angle: game.angle[i] <= 90 ? 1 : -1) }) {
+            row(title: "Ángulo", value: "\(Int(game.angle[i].rounded()))°", minus: { game.nudge(angle: -1) }, plus: { game.nudge(angle: 1) }) {
                 ArcadeSlider(value: $game.angle[i], range: 0...180, color: color)
             }
             row(title: "Potencia", value: "\(Int(game.power[i].rounded()))", minus: { game.nudge(power: -1) }, plus: { game.nudge(power: 1) }) {

@@ -52,7 +52,10 @@ La vista recibe un `GameSession`:
 - Guarda el estado de la ronda en un objeto `@Observable` creado en el `init` de la vista raíz del juego
   (`@State private var game`), no en subvistas, para que sobreviva a doblar/desdoblar el teléfono.
 - Bots: siempre el jugador que tenga `botDifficulty != nil`; nunca bloquees el hilo principal
-  (usa `Task` + `Task.sleep` para "pensar").
+  (usa `Task` + `guard await session.wait(.milliseconds(600)) else { return }` para "pensar").
+- Nunca uses `Task.sleep` para turnos, bots o cerrar la ronda: `session.wait` se detiene en pausa y
+  devuelve `false` si salieron de la partida. Los relojes usan `session.activeTime(from:to:)`.
+- Dos jugadores nunca comparten color: crea la lista con `store.resolve([participantes])`.
 - Juegos en tiempo real: `TimelineView(.animation(paused: !session.isRunning))` + `Canvas`
   (`isRunning` es falso mientras se muestra "¿Salir de la partida?"; acota `dt` para no saltar al reanudar),
   con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).

@@ -151,7 +151,7 @@ enum Participant: Codable, Hashable {
 struct Player: Identifiable, Hashable {
     let id: String
     let name: String
-    let colorChoice: PlayerColor
+    var colorChoice: PlayerColor
     let emoji: String
     let participant: Participant
 

@@ -68,7 +68,7 @@ final class SudokuGame {
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
     /// Cuántas veces está bien puesto cada número (para apagar los que ya están completos).
@@ -139,7 +139,7 @@ final class SudokuGame {
         let penalty = elapsed(at: .now) * 2 + mistakes * 200 + hintsUsed * 150
         let score = max(100, level.sudokuBase - penalty)
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -149,7 +149,7 @@ final class SudokuGame {
         endDate = .now
         let correct = grid.indices.filter { !isGiven($0) && grid[$0] == solution[$0] }.count
         Task {
-            try? await Task.sleep(for: .milliseconds(1500))
+            guard await session.wait(.milliseconds(1500)) else { return }
             session.finishSolo(score: correct * 5)
         }
     }

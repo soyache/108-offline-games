@@ -48,6 +48,8 @@ final class MemoryMatchGame {
     private(set) var isOver = false
     /// Último par encontrado (para el destello).
     private(set) var lastMatch: Int?
+    /// Columnas fijas desde la primera carta: al girar o doblar el teléfono nada cambia de lugar.
+    private(set) var columns: Int?
 
     init(session: GameSession) {
         self.session = session
@@ -55,17 +57,19 @@ final class MemoryMatchGame {
 
     func choose(_ level: PuzzleLevel) {
         self.level = level
+        columns = nil
         let faces = Array(MemoryMatchFaces.all.indices.shuffled().prefix(level.memoryPairs))
         board = MemoryMatchBoard(pairs: level.memoryPairs, faces: faces)
     }
 
     func elapsed(at now: Date) -> Int {
         guard let startDate else { return 0 }
-        return Int((endDate ?? now).timeIntervalSince(startDate))
+        return Int(session.activeTime(from: startDate, to: endDate ?? now))
     }
 
-    func tap(_ i: Int) {
+    func tap(_ i: Int, columns shown: Int) {
         guard !isOver else { return }
+        if columns == nil { columns = shown }
         if board.needsResolve {
             // Tocar rápido tapa el fallo anterior sin esperar.
             board.resolveMiss()
@@ -84,7 +88,7 @@ final class MemoryMatchGame {
             Haptics.selection()
             let movesAtMiss = board.moves
             Task {
-                try? await Task.sleep(for: .milliseconds(850))
+                guard await session.wait(.milliseconds(850)) else { return }
                 if board.needsResolve, board.moves == movesAtMiss { board.resolveMiss() }
             }
         }
@@ -99,7 +103,7 @@ final class MemoryMatchGame {
         let base = pairs * 100
         let score = max(pairs * 10, base + board.bestStreak * 25 - extraMoves * 12 - elapsed(at: .now))
         Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+            guard await session.wait(.milliseconds(1400)) else { return }
             session.finishSolo(score: score)
         }
     }
@@ -150,8 +154,8 @@ struct MemoryMatchGrid: View {
         GeometryReader { proxy in
             let shape = (game.level ?? .easy).memoryShape
             let landscape = proxy.size.width > proxy.size.height
-            let rows = landscape ? min(shape.rows, shape.cols) : max(shape.rows, shape.cols)
-            let cols = landscape ? max(shape.rows, shape.cols) : min(shape.rows, shape.cols)
+            let cols = game.columns ?? (landscape ? max(shape.rows, shape.cols) : min(shape.rows, shape.cols))
+            let rows = shape.rows * shape.cols / cols
             let gap: CGFloat = 10
             let cardW = min(
                 (proxy.size.width - gap * CGFloat(cols - 1)) / CGFloat(cols),
@@ -166,7 +170,7 @@ struct MemoryMatchGrid: View {
                     MemoryMatchCardView(card: card, width: cardW, celebrate: card.isMatched && game.lastMatch == card.face)
                         .frame(width: cardW, height: cardH)
                         .offset(x: CGFloat(i % cols) * (cardW + gap), y: CGFloat(i / cols) * (cardH + gap))
-                        .onTapGesture { game.tap(i) }
+                        .onTapGesture { game.tap(i, columns: cols) }
                 }
                 if game.isOver {
                     PuzzleBanner(text: "¡Memoria perfecta!", symbol: "star.fill", tint: Arcade.magenta)

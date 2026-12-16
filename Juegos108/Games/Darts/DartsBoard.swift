@@ -93,6 +93,10 @@ enum DartsAI {
             // Deja un número cerrable con un sencillo.
             return DartsBoard.point(number: min(20, remaining - 1), radius: DartsBoard.aimSingle)
         }
+        if remaining < 60, difficulty != .easy {
+            // El triple 20 se pasaría: deja 40 para cerrar con el doble 20.
+            return DartsBoard.point(number: remaining - 40, radius: DartsBoard.aimSingle)
+        }
         switch difficulty {
         case .hard, .medium:
             return DartsBoard.point(number: 20, radius: DartsBoard.aimTriple)
