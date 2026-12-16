@@ -53,6 +53,17 @@ extension View {
     }
 }
 
+private extension View {
+    /// Toque y vibración al apretar un botón grande.
+    func suenaAlTocar(_ isPressed: Bool) -> some View {
+        onChange(of: isPressed) { _, pressed in
+            guard pressed else { return }
+            Haptics.tap()
+            Sonido.play(.toque)
+        }
+    }
+}
+
 /// Botón grande principal ("JUGAR", "REVANCHA"): bloque de color con canto naranja que se hunde.
 struct PrimaryButtonStyle: ButtonStyle {
     var color: Color = Theme.accent
@@ -70,6 +81,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .background(alignment: .topLeading) { edge.offset(x: 5, y: 5) }
             .offset(x: configuration.isPressed ? 5 : 0, y: configuration.isPressed ? 5 : 0)
             .padding([.trailing, .bottom], 5)
+            .suenaAlTocar(configuration.isPressed)
     }
 }
 
@@ -87,5 +99,6 @@ struct SecondaryButtonStyle: ButtonStyle {
             .background(configuration.isPressed ? color : .black)
             .overlay(Rectangle().strokeBorder(color, lineWidth: 3))
             .contentShape(Rectangle())
+            .suenaAlTocar(configuration.isPressed)
     }
 }

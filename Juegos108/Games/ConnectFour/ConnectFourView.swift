@@ -18,13 +18,19 @@ final class ConnectFourGame {
         self.current = session.startingPlayerIndex
     }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     var currentIsBot: Bool { session.players[current].isBot }
 
     func start() { scheduleBotIfNeeded() }
 
     func tap(column: Int) {
         guard !isOver, !currentIsBot, board.canDrop(in: column) else {
-            if !isOver, !currentIsBot { Haptics.error() }
+            if !isOver, !currentIsBot {
+                Haptics.error()
+                Sonido.play(.error)
+            }
             return
         }
         drop(in: column)
@@ -34,10 +40,17 @@ final class ConnectFourGame {
         guard let row = board.drop(current, in: column) else { return }
         lastDrop = ConnectFourBoard.index(row: row, col: column)
         moveCount += 1
-        Haptics.hit()
+        land(cell: ConnectFourBoard.index(row: row, col: column), row: row, color: session.players[current].color)
         if let result = board.winner() {
             isOver = true
             winningLine = result.line
+            let color = session.players[result.player].color
+            Task {
+                guard await session.wait(.milliseconds(300)) else { return }
+                Sonido.play(.cuadruple)
+                Impacto.golpe(.fuerte, color: color)
+                for i in result.line { fx.lanza(casilla: i, columnas: ConnectFourBoard.columns, filas: ConnectFourBoard.rows, color: color, cantidad: 18) }
+            }
             Task {
                 guard await session.wait(.milliseconds(1300)) else { return }
                 session.finish(winner: result.player)
@@ -51,6 +64,17 @@ final class ConnectFourGame {
         } else {
             current = 1 - current
             scheduleBotIfNeeded()
+        }
+    }
+
+    /// El golpe suena cuando la ficha llega abajo, no cuando sueltas el dedo.
+    private func land(cell: Int, row: Int, color: Color) {
+        Sonido.play(.voltear, volumen: 0.6)
+        Task {
+            guard await session.wait(.milliseconds(230)) else { return }
+            Haptics.hit()
+            Sonido.play(.caida, notas: (ConnectFourBoard.rows - 1 - row) * 2)
+            fx.lanza(casilla: cell, columnas: ConnectFourBoard.columns, filas: ConnectFourBoard.rows, color: color, cantidad: 8, alcance: 0.08)
         }
     }
 
@@ -156,6 +180,7 @@ struct ConnectFourBoardView: View {
                 .animation(.easeIn(duration: 0.28), value: game.board)
                 .pixelated(3)
                 .frame(width: boardW, height: boardH)
+                .estallidos(game.fx)
                 .allowsHitTesting(false)
             }
             // También vale tocar la fila de la ficha en mano.

@@ -62,6 +62,9 @@ final class SudokuGame {
         }
     }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     var isReady: Bool { !grid.isEmpty }
 
     func isGiven(_ i: Int) -> Bool { puzzle.indices.contains(i) && puzzle[i] != 0 }
@@ -79,6 +82,7 @@ final class SudokuGame {
     func select(_ i: Int) {
         selected = i
         Haptics.selection()
+        Sonido.play(.seleccion, volumen: 0.7)
     }
 
     func input(_ value: Int) {
@@ -87,6 +91,7 @@ final class SudokuGame {
             guard grid[i] == 0 else { return }
             notes[i] ^= 1 << value
             Haptics.tap()
+            Sonido.play(.trazo, notas: value)
             return
         }
         if grid[i] == value { return }
@@ -97,13 +102,36 @@ final class SudokuGame {
             // Quita esa nota de las casillas vecinas.
             for p in SudokuEngine.peers[i] { notes[p] &= ~(1 << value) }
             Haptics.hit()
+            let done = completedCells(with: i)
+            if done.isEmpty {
+                Sonido.play(.ficha, notas: value)
+                fx.lanza(casilla: i, columnas: 9, filas: 9, color: Arcade.cyan, cantidad: 10, alcance: 0.08)
+            } else {
+                // Fila, columna, cuadro o número completo.
+                Sonido.play(.caja)
+                Impacto.golpe(.leve)
+                for c in done { fx.lanza(casilla: c, columnas: 9, filas: 9, color: Arcade.green, cantidad: 7, alcance: 0.07) }
+            }
             if grid == solution { win() }
         } else {
             wrong.insert(i)
             mistakes += 1
             Haptics.error()
+            Sonido.play(.error)
+            Impacto.golpe(.medio, color: Arcade.red)
+            fx.lanza(casilla: i, columnas: 9, filas: 9, color: Arcade.red, cantidad: 14, alcance: 0.1)
             if mistakes >= Self.maxMistakes { lose() }
         }
+    }
+
+    /// Casillas de los grupos (fila, columna, cuadro o número) que se completan al acertar la casilla `i`.
+    func completedCells(with i: Int) -> Set<Int> {
+        let r = i / 9, c = i % 9
+        let groups = [
+            (0..<81).filter { $0 / 9 == r }, (0..<81).filter { $0 % 9 == c },
+            (0..<81).filter { $0 / 27 == r / 3 && $0 % 9 / 3 == c / 3 }, (0..<81).filter { solution[$0] == solution[i] },
+        ]
+        return groups.filter { $0.allSatisfy { grid[$0] == solution[$0] } }.reduce(into: []) { $0.formUnion($1) }
     }
 
     func erase() {
@@ -112,6 +140,7 @@ final class SudokuGame {
         notes[i] = 0
         wrong.remove(i)
         Haptics.tap()
+        Sonido.play(.carta)
     }
 
     /// Pista: escribe la respuesta correcta en la casilla elegida (cuenta como un error en la puntuación).
@@ -135,6 +164,8 @@ final class SudokuGame {
         endDate = .now
         selected = nil
         Haptics.success()
+        Sonido.play(.nivel)
+        Impacto.golpe(.medio, color: Arcade.green)
         let level = level ?? .easy
         let penalty = elapsed(at: .now) * 2 + mistakes * 200 + hintsUsed * 150
         let score = max(100, level.sudokuBase - penalty)
@@ -146,6 +177,7 @@ final class SudokuGame {
 
     private func lose() {
         isOver = true
+        Sonido.play(.derrota)
         endDate = .now
         let correct = grid.indices.filter { !isGiven($0) && grid[$0] == solution[$0] }.count
         Task {
@@ -256,6 +288,7 @@ struct SudokuBoardView: View {
             .frame(width: side, height: side)
             .clipShape(Rectangle())
             .overlay(Rectangle().strokeBorder(Arcade.cyan, lineWidth: 3))
+            .estallidos(game.fx)
             .overlay {
                 if game.won { PuzzleBanner(text: "¡Resuelto!", symbol: "checkmark.seal.fill", tint: Arcade.green) }
             }

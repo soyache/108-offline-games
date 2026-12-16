@@ -173,6 +173,7 @@ struct PuzzleActionButton: View {
     var body: some View {
         Button {
             Haptics.tap()
+            Sonido.play(.toque)
             action()
         } label: {
             ArcadeLabel(title, systemImage: symbol)
@@ -210,6 +211,7 @@ struct PuzzleLevelPicker: View {
                 ForEach(PuzzleLevel.allCases) { level in
                     Button {
                         Haptics.tap()
+                        Sonido.play(.empezar)
                         onPick(level)
                     } label: {
                         HStack(spacing: 14) {

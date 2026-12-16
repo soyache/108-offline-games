@@ -164,6 +164,12 @@ final class ViborasEngine {
     /// Dirección deseada desde el control (nil = mantener rumbo).
     var steer: Double?
     var boostHeld = false
+    /// Chispas en coordenadas de la arena.
+    let fx = Chispas()
+    /// Bocados seguidos: cada uno suena más agudo.
+    private var bites = 0
+    private var lastBite = 0.0
+    private var lastRank = 0
 
     private let playerName: String
     private let playerColor: Color
@@ -220,6 +226,7 @@ final class ViborasEngine {
 
     private func tick(_ dt: Double) {
         time += dt
+        fx.avanza(dt)
 
         // Pensar (IA) y mover.
         for s in snakes where s.alive {
@@ -375,7 +382,15 @@ final class ViborasEngine {
                 if d < r + f.radius * 0.6 {
                     s.mass += f.value
                     eaten.append(k)
-                    if s.isPlayer && f.value >= 2 { Haptics.tap() }
+                    if s.isPlayer {
+                        bites = time - lastBite < 0.7 ? bites + 1 : 0
+                        lastBite = time
+                        Sonido.play(.comer, notas: min(14, bites), volumen: f.value >= 2 ? 0.8 : 0.45)
+                        if f.value >= 2 {
+                            Haptics.tap()
+                            fx.estallido(en: f.pos, color: ViborasSkin.foodColors[f.color], cantidad: 5, velocidad: 110, vida: 0.35)
+                        }
+                    }
                     break
                 } else if d < reach {
                     // La comida se deja "aspirar" por la cabeza.
@@ -466,6 +481,13 @@ final class ViborasEngine {
             food.append(f)
         }
 
+        // Solo truena lo que pasa cerca de la cámara.
+        if hypot(s.head.x - camera.x, s.head.y - camera.y) < 700 {
+            fx.estallido(en: s.head, color: s.skin.body, cantidad: 30, velocidad: 300, lado: 7, vida: 0.8)
+            fx.onda(en: s.head, color: s.skin.body, radio: 80)
+            if !s.isPlayer, killer?.isPlayer != true { Sonido.play(.explosion, volumen: 0.35) }
+        }
+
         if let killer {
             killer.kills += 1
             if s.isPlayer {
@@ -473,6 +495,9 @@ final class ViborasEngine {
             } else if killer.isPlayer {
                 push("Eliminaste a \(s.name) 🔥", kind: 1)
                 Haptics.success()
+                Sonido.play(.captura)
+                Sonido.play(.poder)
+                Impacto.golpe(.medio, color: killer.skin.body)
             } else {
                 push("\(killer.name) eliminó a \(s.name)", kind: 0)
             }
@@ -488,6 +513,9 @@ final class ViborasEngine {
             deathTime = time
             phase = .dead
             Haptics.thud()
+            Sonido.play(.explosionGrande)
+            Sonido.play(.derrota, volumen: 0.8)
+            Impacto.golpe(.fuerte, color: Retro.red)
         } else {
             usedNames.remove(s.name)
             pendingJoins.append(time + Double.random(in: 2...7, using: &rng))
@@ -567,7 +595,12 @@ final class ViborasEngine {
         leaderboard = ranked.prefix(10).enumerated().map { i, s in
             ViborasRankRow(id: s.id, rank: i + 1, name: s.name, score: s.score, isPlayer: s.isPlayer, color: s.skin.body)
         }
-        if let idx = ranked.firstIndex(where: \.isPlayer) { playerRank = idx + 1 }
+        if let idx = ranked.firstIndex(where: \.isPlayer) {
+            playerRank = idx + 1
+            // Llegar al primer lugar se celebra (no al empezar).
+            if playerRank == 1, lastRank > 1, phase == .playing { Sonido.play(.nivel) }
+            lastRank = playerRank
+        }
     }
 
     // MARK: IA

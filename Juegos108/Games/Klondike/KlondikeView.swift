@@ -31,6 +31,9 @@ final class KlondikeGame {
     private(set) var shakeID: Int?
     private(set) var shakeCount = 0
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     var hasSelection: Bool { selection != nil }
 
     init(session: GameSession) {
@@ -68,6 +71,7 @@ final class KlondikeGame {
             return true
         }
         Haptics.tap()
+        Sonido.play(.carta)
     }
 
     /// Tocar una carta: si hay una seleccionada, intenta moverla aquí; si no, jugada automática.
@@ -80,11 +84,13 @@ final class KlondikeGame {
         guard !board.cards(at: pile).isEmpty else { return }
         if apply({ $0.autoMove(pile) }) {
             Haptics.hit()
+            Sonido.play(.carta, notas: 3)
             afterMove()
         } else {
             // No hay jugada obvia: queda seleccionada para elegir destino.
             selection = pile
             Haptics.selection()
+            Sonido.play(.seleccion)
         }
     }
 
@@ -94,6 +100,7 @@ final class KlondikeGame {
         selection = nil
         if !tryMove(from, to: pile) {
             Haptics.error()
+            Sonido.play(.error)
             shakeID = cardID(at: from)
             shakeCount += 1
         }
@@ -111,6 +118,7 @@ final class KlondikeGame {
         guard !isOver, !isAutoCompleting else { return }
         for pile in targets where tryMove(from, to: pile) { return }
         Haptics.error()
+        Sonido.play(.error)
     }
 
     private func tryMove(_ from: KlondikePile, to pile: KlondikePile) -> Bool {
@@ -122,6 +130,7 @@ final class KlondikeGame {
         }
         if ok {
             Haptics.hit()
+            Sonido.play(.carta, notas: 3)
             afterMove()
         }
         return ok
@@ -168,6 +177,8 @@ final class KlondikeGame {
         won = true
         endDate = .now
         Haptics.success()
+        Sonido.play(.nivel)
+        Impacto.golpe(.medio, color: Arcade.red)
         let bonus = max(0, 2000 - elapsed(at: .now) * 2)
         let score = board.score + bonus
         Task {
@@ -306,6 +317,15 @@ struct KlondikeTableView: View {
                 }
             }
             .frame(width: w, height: h, alignment: .topLeading)
+            .estallidos(game.fx)
+            .onChange(of: game.board.foundations.map(\.count)) { before, now in
+                // Carta a la fundación: sube la escala con el valor de la carta.
+                for f in now.indices where now[f] > before[f] {
+                    let frame = layout.foundationFrame(f)
+                    Sonido.play(.par, notas: now[f] - 6, volumen: 0.8)
+                    game.fx.lanza(en: UnitPoint(x: frame.midX / w, y: frame.midY / h), color: Arcade.yellow, cantidad: now[f] == 13 ? 40 : 14, alcance: now[f] == 13 ? 0.26 : 0.14)
+                }
+            }
             .animation(.linear(duration: 0.14), value: game.board.moves)
             .animation(.linear(duration: 0.14), value: game.won)
         }
@@ -318,7 +338,10 @@ struct KlondikeTableView: View {
                 let first = abs(value.translation.width) + abs(value.translation.height) < 40
                 if lifted.isEmpty || (first && !lifted.contains(item.card.id)) {
                     lifted = Set(game.liftable(item.pile).map(\.id))
-                    if !lifted.isEmpty { Haptics.selection() }
+                    if !lifted.isEmpty {
+                        Haptics.selection()
+                        Sonido.play(.carta, notas: 7, volumen: 0.5)
+                    }
                 }
             }
             .onEnded { value in

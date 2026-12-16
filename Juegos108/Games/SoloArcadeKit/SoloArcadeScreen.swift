@@ -155,10 +155,14 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
                 // Las figuras van en píxeles gordos; los textos, nítidos encima.
                 Canvas { [date = timeline.date] ctx, size in
                     let dt = clock.delta(now: date, paused: !running)
-                    if dt > 0 { engine.update(dt: dt) }
+                    if dt > 0 {
+                        engine.update(dt: dt)
+                        engine.fx.avanza(dt)
+                    }
                     reportIfOver()
                     guard let (c, rect) = fieldContext(ctx, size: size) else { return }
                     engine.draw(c)
+                    engine.fx.dibuja(c)
                     ctx.stroke(Path(rect.insetBy(dx: -2, dy: -2)), with: .color(frameColor), lineWidth: 4)
                 }
                 .pixelated(3)
@@ -205,6 +209,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
     private var pauseOverlay: some View {
         Button {
             Haptics.tap()
+            Sonido.play(.toque, notas: 4)
             paused = false
         } label: {
             VStack(spacing: 10) {
@@ -434,6 +439,7 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     private var pauseButton: some View {
         Button {
             Haptics.tap()
+            Sonido.play(.toque, notas: paused ? 4 : -4)
             paused.toggle()
         } label: {
             ArcadeSymbol(systemName: paused ? "play.fill" : "pause.fill")

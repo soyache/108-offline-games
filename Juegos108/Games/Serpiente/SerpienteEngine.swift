@@ -42,6 +42,7 @@ final class SerpienteEngine: SoloArcadeEngine {
     private(set) var score = 0
     private(set) var isOver = false
 
+    let fx = Chispas()
     private var rng: SoloArcadeRandom
     private var stepTimer = 0.0
     private var time = 0.0
@@ -106,6 +107,9 @@ final class SerpienteEngine: SoloArcadeEngine {
                 score += Self.foodPoints
                 popups.append(("+\(Self.foodPoints)", center(head), time))
                 Haptics.hit()
+                // Escala que sube con cada manzana y vuelve a empezar cada 5.
+                Sonido.play(.comer, notas: [0, 2, 4, 7, 9][(eaten - 1) % 5])
+                fx.estallido(en: center(head), color: Arcade.red, cantidad: 12, velocidad: 140)
                 if eaten.isMultiple(of: 5) { spawnBonus() }
                 placeFood()
             } else {
@@ -113,6 +117,9 @@ final class SerpienteEngine: SoloArcadeEngine {
                 popups.append(("+\(Self.bonusPoints)", center(head), time))
                 bonus = nil
                 Haptics.success()
+                Sonido.play(.moneda)
+                Impacto.golpe(.leve, color: Arcade.yellow)
+                fx.estallido(en: center(head), color: Arcade.yellow, cantidad: 28, velocidad: 220, lado: 5, vida: 0.7)
             }
         } else {
             body.removeLast()
@@ -125,6 +132,10 @@ final class SerpienteEngine: SoloArcadeEngine {
         deathTime = time
         previousBody = body
         Haptics.error()
+        Sonido.play(.choque)
+        Sonido.play(.derrota, volumen: 0.8)
+        Impacto.golpe(.fuerte, color: Arcade.red)
+        for (k, c) in body.enumerated() where k < 40 { fx.estallido(en: center(c), color: color, cantidad: 4, velocidad: 120, vida: 0.8) }
     }
 
     private func freeCells() -> [SerpientePoint] {

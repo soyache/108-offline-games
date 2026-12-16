@@ -42,6 +42,7 @@ final class PenaltiesGame {
             dive = zone
         } else { return }
         Haptics.tap()
+        Sonido.play(.toque)
         resolveIfReady()
     }
 
@@ -84,13 +85,27 @@ final class PenaltiesGame {
         divesBy[g].append(dive)
         phase = .kicking
         Haptics.hit()
+        Sonido.play(.silbato)
         Task {
             guard await session.wait(.milliseconds(250)) else { return }
+            Sonido.play(.patada)
             withAnimation(.easeOut(duration: 0.55)) { kickProgress = 1 }
             guard await session.wait(.milliseconds(650)) else { return }
             shootout.record(goal: result.isGoal)
             withAnimation(.linear(duration: 0.14)) { phase = .result(result) }
-            if result.isGoal { Haptics.thud() } else { Haptics.selection() }
+            switch result {
+            case .goal:
+                Haptics.thud()
+                Sonido.play(.gol)
+                Impacto.golpe(.fuerte, color: session.players[k].color)
+            case .saved:
+                Haptics.hit()
+                Sonido.play(.atajada)
+                Impacto.golpe(.medio, color: session.players[g].color)
+            case .missed:
+                Haptics.selection()
+                Sonido.play(.error)
+            }
             guard await session.wait(.milliseconds(1500)) else { return }
             if let w = shootout.winner {
                 phase = .over
@@ -339,6 +354,19 @@ private struct PenaltiesScene: View {
             ZStack {
                 Canvas { ctx, s in draw(ctx, size: s) }
                     .pixelated(3)
+                if case .result(let r) = game.phase, r != .missed, let shot = game.shot {
+                    let goal = goalRect(size)
+                    EstallidoView(
+                        color: r == .goal ? game.session.players[game.kicker].color : game.session.players[game.keeper].color,
+                        cantidad: r == .goal ? 46 : 20, alcance: r == .goal ? 120 : 70
+                    )
+                    .frame(width: 300, height: 300)
+                    .position(
+                        x: goal.minX + goal.width * (CGFloat(shot.column) + 0.5) / 3,
+                        y: goal.minY + goal.height * (shot.row == 0 ? 0.25 : 0.72)
+                    )
+                    .allowsHitTesting(false)
+                }
                 // Contra un bot no hay nadie arriba: el letrero siempre mira a la persona.
                 resultBanner
                     .rotationEffect(.degrees(facingTop && game.session.players[1].isBot ? 180 : 0))
@@ -368,13 +396,18 @@ private struct PenaltiesScene: View {
         return "Penales. \(game.session.players[0].name) \(g[0]), \(game.session.players[1].name) \(g[1])"
     }
 
-    private func draw(_ ctx: GraphicsContext, size: CGSize) {
-        let full = CGRect(origin: .zero, size: size)
-        // Escena angosta (Duo cerrado): arco casi de lado a lado y más alto.
+    /// Escena angosta (Duo cerrado): arco casi de lado a lado y más alto.
+    private func goalRect(_ size: CGSize) -> CGRect {
         let narrow = size.width < size.height
         let goalW = min(size.width * (narrow ? 0.92 : 0.78), size.height * 1.5)
         let goalH = goalW / (narrow ? 1.7 : 2.6)
-        let goal = CGRect(x: (size.width - goalW) / 2, y: size.height * (narrow ? 0.2 : 0.12), width: goalW, height: goalH)
+        return CGRect(x: (size.width - goalW) / 2, y: size.height * (narrow ? 0.2 : 0.12), width: goalW, height: goalH)
+    }
+
+    private func draw(_ ctx: GraphicsContext, size: CGSize) {
+        let full = CGRect(origin: .zero, size: size)
+        let goal = goalRect(size)
+        let goalW = goal.width, goalH = goal.height
         ctx.fill(Path(full), with: .color(Arcade.darkGreen))
         // Cielo negro detrás del arco
         ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: goal.maxY)), with: .color(.black))

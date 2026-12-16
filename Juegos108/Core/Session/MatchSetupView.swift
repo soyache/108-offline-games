@@ -95,6 +95,7 @@ struct MatchSetupView: View {
         let isActive = index == activeSlot
         return Button {
             Haptics.selection()
+            Sonido.play(.seleccion)
             activeSlot = index
         } label: {
             VStack(spacing: 9) {
@@ -168,6 +169,7 @@ struct MatchSetupView: View {
     private func row(_ title: String, color: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.selection()
+            Sonido.play(.seleccion)
             action()
         } label: {
             HStack(spacing: 10) {
@@ -235,6 +237,7 @@ struct MatchSetupView: View {
     private func start() {
         guard isValid else { return }
         Haptics.hit()
+        Sonido.play(.empezar)
         store.rememberParticipants(slots, for: memoryKey)
         let players = store.resolve(slots)
         onStart(GameSession(definition: definition, players: players, store: store))

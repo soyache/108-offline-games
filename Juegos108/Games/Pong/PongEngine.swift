@@ -32,6 +32,8 @@ final class PongEngine {
     private var botError: [CGFloat] = [0, 0]
     private var trail: [CGPoint] = []
     private var rallyHits = 0
+    /// Chispas de golpes y puntos, en coordenadas de pantalla.
+    private let fx = Chispas()
 
     init(players: [Player], firstServeToward: Int) {
         self.players = players
@@ -84,6 +86,7 @@ final class PongEngine {
         }
         let dt = CGFloat(min(max(now.timeIntervalSince(lastTime ?? now), 0), 1.0 / 30.0))
         lastTime = now
+        fx.avanza(Double(dt))
         guard !isOver else { return }
 
         movePaddles(dt)
@@ -100,8 +103,8 @@ final class PongEngine {
         for _ in 0..<steps {
             ball.x += vel.dx * dt / CGFloat(steps)
             ball.y += vel.dy * dt / CGFloat(steps)
-            if ball.y < r { ball.y = r; vel.dy = abs(vel.dy) }
-            if ball.y > W - r { ball.y = W - r; vel.dy = -abs(vel.dy) }
+            if ball.y < r { ball.y = r; vel.dy = abs(vel.dy); wallHit() }
+            if ball.y > W - r { ball.y = W - r; vel.dy = -abs(vel.dy); wallHit() }
             checkPaddle(0)
             checkPaddle(1)
         }
@@ -110,6 +113,11 @@ final class PongEngine {
 
         if ball.x < -r * 2 { point(for: 1, now: now) }
         else if ball.x > L + r * 2 { point(for: 0, now: now) }
+    }
+
+    private func wallHit() {
+        Sonido.play(.pared)
+        fx.estallido(en: toScreen(ball), color: Arcade.blue, cantidad: 5, velocidad: 90)
     }
 
     private func updateGeometry(_ size: CGSize) {
@@ -164,11 +172,20 @@ final class PongEngine {
         hitGlow[i] = 1
         refreshBotErrors()
         Haptics.hit()
+        // Cada golpe del peloteo suena más agudo: se siente la tensión.
+        Sonido.play(.rebote, notas: min(12, rallyHits - 1))
+        fx.estallido(en: toScreen(CGPoint(x: face, y: ball.y)), color: players[i].color, cantidad: min(22, 8 + rallyHits), velocidad: 190)
+        if rallyHits >= 8 { Impacto.golpe(.leve) }
     }
 
     private func point(for scorer: Int, now: Date) {
         scores[scorer] += 1
         Haptics.thud()
+        let goal = toScreen(CGPoint(x: scorer == 0 ? L : 0, y: min(W, max(0, ball.y))))
+        fx.estallido(en: goal, color: players[scorer].color, cantidad: 44, velocidad: 380, lado: 7, vida: 0.8)
+        fx.onda(en: goal, color: players[scorer].color, radio: 90)
+        Impacto.golpe(.fuerte, color: players[scorer].color)
+        Sonido.play(.gol)
         if scores[scorer] >= Self.winningScore {
             isOver = true
             onGameOver?(scorer, scores)
@@ -277,6 +294,7 @@ final class PongEngine {
         }
         let b = toScreen(ball)
         ctx.fill(Path(CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(Arcade.yellow))
+        fx.dibuja(ctx)
     }
 
     /// Marcadores y avisos (van nítidos, en la capa de encima).

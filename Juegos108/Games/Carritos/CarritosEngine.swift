@@ -58,6 +58,10 @@ final class CarritosEngine: SoloArcadeEngine {
     private var touching = false
 
     let playerColor: Color
+    let fx = Chispas()
+    /// Monedas y rozones seguidos suben de tono.
+    private var streak = 0
+    private var streakUntil = 0.0
 
     static let trafficColors: [Color] = [
         Retro.cyan, Retro.yellow, Retro.magenta, Retro.green, .white, Retro.orange, Retro.blue, Retro.red,
@@ -102,6 +106,7 @@ final class CarritosEngine: SoloArcadeEngine {
         guard next != targetLane else { return }
         targetLane = next
         Haptics.selection()
+        Sonido.play(.giro, notas: delta > 0 ? 2 : 0)
     }
 
     // MARK: Simulación
@@ -179,6 +184,9 @@ final class CarritosEngine: SoloArcadeEngine {
                     bonus += Self.nearMissPoints
                     popups.append(Popup(text: "¡Rozón! +\(Self.nearMissPoints)", x: playerX, born: time, color: Retro.cyan))
                     Haptics.tap()
+                    Sonido.play(.rozon)
+                    Impacto.golpe(.leve)
+                    fx.estallido(en: CarritosRenderer.playerPoint(self), color: Retro.cyan, cantidad: 12, velocidad: 190)
                 }
             }
         }
@@ -191,6 +199,10 @@ final class CarritosEngine: SoloArcadeEngine {
             coinCount += 1
             popups.append(Popup(text: "+\(Self.coinPoints)", x: playerX, born: time, color: Retro.yellow))
             Haptics.tap()
+            streak = time < streakUntil ? streak + 1 : 0
+            streakUntil = time + 4
+            Sonido.play(.moneda, notas: min(12, streak * 2))
+            fx.estallido(en: CarritosRenderer.playerPoint(self), color: Retro.yellow, cantidad: 14, velocidad: 200)
         }
     }
 
@@ -199,6 +211,9 @@ final class CarritosEngine: SoloArcadeEngine {
         crashTime = time
         Haptics.thud()
         Haptics.error()
+        Sonido.play(.choque)
+        Impacto.golpe(.fuerte, color: Retro.red)
+        fx.estallido(en: CarritosRenderer.playerPoint(self), color: Retro.orange, cantidad: 40, velocidad: 360, lado: 7, vida: 0.9, gravedad: 300)
     }
 
     // MARK: Para pruebas

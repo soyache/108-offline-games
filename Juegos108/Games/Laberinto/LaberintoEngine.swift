@@ -131,6 +131,8 @@ final class LaberintoEngine: SoloArcadeEngine {
     private(set) var level = 1
     private(set) var isOver = false
 
+    let fx = Chispas()
+    private var dotTone = false
     private var rng: SoloArcadeRandom
     private var time = 0.0
     private var readyUntil = 1.8
@@ -283,6 +285,7 @@ final class LaberintoEngine: SoloArcadeEngine {
                     isOver = true
                     banner = ("Fin del juego", .infinity)
                     Haptics.error()
+                    Sonido.play(.derrota)
                 } else {
                     resetActors()
                     readyUntil = time + 1.5
@@ -340,10 +343,17 @@ final class LaberintoEngine: SoloArcadeEngine {
         checkCollisions()
     }
 
+    private var playerPoint: CGPoint {
+        CGPoint(x: CGFloat(player.x) * Self.tileSize, y: CGFloat(player.y) * Self.tileSize)
+    }
+
     private func eat() {
         let t = player.tile
         if dots.remove(t) != nil {
             score += Self.dotPoints
+            // Dos tonos alternados al comer.
+            dotTone.toggle()
+            Sonido.play(.comer, notas: dotTone ? 0 : 5, volumen: 0.45)
         } else if powers.remove(t) != nil {
             score += Self.powerPoints
             frightUntil = time + frightDuration
@@ -355,11 +365,16 @@ final class LaberintoEngine: SoloArcadeEngine {
                 }
             }
             Haptics.hit()
+            Sonido.play(.poder)
+            Impacto.golpe(.leve, color: Arcade.blue)
+            fx.estallido(en: playerPoint, color: Arcade.yellow, cantidad: 18, velocidad: 130)
         }
         if dots.isEmpty && powers.isEmpty {
             levelClearAt = time + 2.2
             banner = ("¡Laberinto limpio!", time + 2.2)
             Haptics.success()
+            Sonido.play(.nivel)
+            Impacto.golpe(.medio, color: Arcade.green)
         }
     }
 
@@ -473,9 +488,16 @@ final class LaberintoEngine: SoloArcadeEngine {
                 freezeUntil = time + 0.5
                 popups.append(("\(points)", CGPoint(x: g.actor.x * Double(Self.tileSize), y: g.actor.y * Double(Self.tileSize)), time))
                 Haptics.success()
+                Sonido.play(.captura, notas: min(combo - 1, 3) * 4)
+                Impacto.golpe(.leve)
+                fx.estallido(en: playerPoint, color: Arcade.blue, cantidad: 24, velocidad: 170)
+                fx.onda(en: playerPoint, color: .white, radio: 34)
             } else {
                 dyingSince = time
                 Haptics.thud()
+                Sonido.play(.choque)
+                Impacto.golpe(.fuerte, color: Arcade.red)
+                fx.estallido(en: playerPoint, color: playerColor, cantidad: 30, velocidad: 170, vida: 1)
                 return
             }
         }

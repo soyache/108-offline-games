@@ -10,6 +10,8 @@ final class TicTacToeGame {
     private(set) var current: Int
     private(set) var winningLine: [Int]?
     private(set) var isOver = false
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
     /// Quién juega con X (siempre el que empieza la ronda).
     let xPlayer: Int
 
@@ -35,9 +37,14 @@ final class TicTacToeGame {
     private func place(_ index: Int) {
         board.cells[index] = current
         Haptics.hit()
+        Sonido.play(.ficha, notas: current == xPlayer ? 0 : 5)
+        fx.lanza(casilla: index, columnas: 3, filas: 3, color: session.players[current].color, cantidad: 12, alcance: 0.16)
         if let result = board.winner() {
             isOver = true
             winningLine = result.line
+            Sonido.play(.par)
+            Impacto.golpe(.medio, color: session.players[result.player].color)
+            for i in result.line { fx.lanza(casilla: i, columnas: 3, filas: 3, color: session.players[result.player].color, cantidad: 22, alcance: 0.2) }
             Task {
                 guard await session.wait(.milliseconds(1100)) else { return }
                 session.finish(winner: result.player)
@@ -144,6 +151,7 @@ struct TicTacToeBoardView: View {
             .frame(width: side, height: side)
             .pixelated(max(4, (side / 90).rounded()))
             .frame(width: side, height: side)
+            .estallidos(game.fx)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

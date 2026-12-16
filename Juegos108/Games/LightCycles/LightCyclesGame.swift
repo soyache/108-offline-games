@@ -23,6 +23,11 @@ final class LightCyclesGame {
     private var pendingTurns: [[LightCyclesDir]] = [[], []]
     private var anchors: [ObjectIdentifier: CGPoint] = [:]
     private var rng = SystemRandomNumberGenerator()
+    /// Chispas de golpes y puntos, en coordenadas de pantalla.
+    private let fx = Chispas()
+    /// Choques que falta dibujar: la posición en pantalla se sabe al dibujar.
+    private var newCrashes: [Int] = []
+    private var lastCount = 0
 
     // Geometría de pantalla
     private var size: CGSize = .zero
@@ -40,6 +45,7 @@ final class LightCyclesGame {
 
     func step(now: Date, size newSize: CGSize) {
         size = newSize
+        fx.avanza(hasta: now)
         guard W > 0, !isOver else { return }
         // Tras una pausa los relojes se corren: las motos siguen donde estaban, sin recuperar el tiempo.
         if let lastFrame, now.timeIntervalSince(lastFrame) > 0.25 {
@@ -55,6 +61,7 @@ final class LightCyclesGame {
             if now.timeIntervalSince(ended) > 1.6, !isOver { newRound(now: now) }
             return
         }
+        if let start = roundStart { countdownBeep(elapsed: now.timeIntervalSince(start)) }
         guard let start = roundStart, now.timeIntervalSince(start) >= Self.countdown else { return }
         if lastTick == nil { lastTick = now }
         var ticks = 0
@@ -64,6 +71,14 @@ final class LightCyclesGame {
             ticks += 1
             if roundEndedAt != nil { break }
         }
+    }
+
+    /// 2, 1 y "¡Ya!".
+    private func countdownBeep(elapsed t: Double) {
+        let count = t < 0.9 ? 99 : max(0, Int(ceil(Self.countdown - t)))
+        guard count != lastCount else { return }
+        lastCount = count
+        if count == 0 { Sonido.play(.salida) } else if count < 99 { Sonido.play(.cuenta) }
     }
 
     private func newRound(now: Date) {
@@ -96,6 +111,9 @@ final class LightCyclesGame {
             let w = b.roundWinner
             lastRoundWinner = .some(w)
             Haptics.thud()
+            Sonido.play(.choque)
+            newCrashes = (0..<2).filter { b.crashed[$0] }
+            Impacto.golpe(.fuerte, color: w.map { players[$0].color } ?? Arcade.yellow)
             if let w {
                 points[w] += 1
                 if points[w] >= Self.roundsToWin {
@@ -131,6 +149,7 @@ final class LightCyclesGame {
         guard d != last, d != last.opposite, pendingTurns[player].count < 2 else { return }
         pendingTurns[player].append(d)
         Haptics.selection()
+        Sonido.play(.giro, notas: player == 0 ? 0 : 5)
     }
 
     private func side(of p: CGPoint) -> Int {
@@ -199,6 +218,14 @@ final class LightCyclesGame {
             let eye = cell * 0.24
             if !b.crashed[i] { ctx.fill(Path(CGRect(x: h.x - eye, y: h.y - eye, width: eye * 2, height: eye * 2)), with: .color(.white)) }
         }
+        for i in newCrashes {
+            let p = center(b.heads[i])
+            fx.estallido(en: p, color: players[i].color, cantidad: 46, velocidad: 320, lado: 7, vida: 0.9)
+            fx.estallido(en: p, color: Arcade.yellow, cantidad: 18, velocidad: 200, lado: 6)
+            fx.onda(en: p, color: .white, radio: 70)
+        }
+        newCrashes = []
+        fx.dibuja(ctx)
     }
 
     /// Marcadores y mensajes (van nítidos).

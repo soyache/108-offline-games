@@ -23,6 +23,12 @@ struct CarritosRenderer {
         return CGPoint(x: width / 2 + bend + CGFloat(x) * laneWidth * k, y: horizon + (bottom - horizon) * k)
     }
 
+    /// Centro del carrito del jugador en la cancha.
+    static func playerPoint(_ engine: CarritosEngine) -> CGPoint {
+        let p = CarritosRenderer(engine: engine).project(x: engine.playerX, z: CarritosEngine.playerZ, width: engine.fieldSize.width)
+        return CGPoint(x: p.x, y: p.y - 30)
+    }
+
     func draw(_ ctx: GraphicsContext, size: CGSize) {
         drawSky(ctx, size: size)
         drawRoad(ctx, size: size)

@@ -42,6 +42,9 @@ final class CheckersGame {
     /// Fichas que se pueden mover este turno (para resaltarlas).
     var movable: Set<Int> { Set(legal.map(\.from)) }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     func tap(_ square: Int) {
         guard !isOver, !currentIsBot else { return }
         if let move = targets[square] {
@@ -49,10 +52,12 @@ final class CheckersGame {
         } else if movable.contains(square) {
             selected = selected == square ? nil : square
             Haptics.selection()
+            Sonido.play(.seleccion)
         } else if board.squares[square]?.owner == current {
             // Ficha propia sin jugadas (por ejemplo, hay una captura obligatoria en otra).
             selected = nil
             Haptics.error()
+            Sonido.play(.error)
         } else {
             selected = nil
         }
@@ -61,8 +66,23 @@ final class CheckersGame {
     private func play(_ move: CheckersMove) {
         selected = nil
         lastMove = move
+        let before = board.squares
         board.apply(move)
-        if move.isCapture { Haptics.thud() } else { Haptics.hit() }
+        let captured = before.indices.filter { before[$0]?.owner == 1 - current && board.squares[$0] == nil }
+        if move.isCapture {
+            Haptics.thud()
+            Sonido.racha(.captura, veces: captured.count, cada: .milliseconds(110), sube: 4, volumen: 1)
+            Impacto.golpe(captured.count > 1 ? .fuerte : .medio)
+            for i in captured { fx.lanza(casilla: i, columnas: 8, filas: 8, color: session.players[1 - current].color, cantidad: 24) }
+        } else {
+            Haptics.hit()
+            Sonido.play(.ficha)
+        }
+        // ¿Se coronó en esta jugada?
+        if let from = before[move.from], !from.isKing, let end = move.path.last, board.squares[end]?.isKing == true {
+            Sonido.play(.corona)
+            fx.lanza(casilla: end, columnas: 8, filas: 8, color: Arcade.yellow, cantidad: 26, alcance: 0.18)
+        }
         let next = 1 - current
         let nextMoves = board.legalMoves(for: next)
         if nextMoves.isEmpty {
@@ -197,6 +217,7 @@ struct CheckersBoardView: View {
             .animation(.linear(duration: 0.2), value: game.board)
             .pixelated(3)
             .frame(width: side, height: side)
+            .estallidos(game.fx)
             .allowsHitTesting(false)
             .padding(6)
             .background(Arcade.blue)

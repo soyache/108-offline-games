@@ -35,6 +35,8 @@ protocol SoloArcadeEngine: AnyObject {
     var hudItems: [SoloArcadeHUDItem] { get }
     /// Si tocar/arrastrar sobre la cancha apunta en X (paleta, nave).
     var aimsWithTouch: Bool { get }
+    /// Chispas en coordenadas lógicas. El motor las lanza; la pantalla las mueve y dibuja encima.
+    var fx: Chispas { get }
 
     /// Avanza la simulación `dt` segundos (máximo 1/20 s por llamada).
     func update(dt: Double)

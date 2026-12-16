@@ -41,6 +41,9 @@ final class MinesweeperGame {
         board = MinesweeperBoard(rows: s.rows, cols: s.cols, mines: s.mines)
     }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     var minesLeft: Int { board.mineCount - board.flagsPlaced }
 
     func elapsed(at now: Date) -> Int {
@@ -63,6 +66,9 @@ final class MinesweeperGame {
             win()
         } else if board.revealedCount > before {
             Haptics.tap()
+            // Una casilla hace un toque; un hueco grande suena a cascada.
+            let opened = board.revealedCount - before
+            Sonido.racha(.revelar, veces: opened == 1 ? 1 : min(10, 3 + opened / 4), cada: .milliseconds(40))
         }
     }
 
@@ -70,6 +76,7 @@ final class MinesweeperGame {
         guard !isOver, !board.cells[i].isRevealed, board.minesPlaced else { return }
         board.toggleFlag(i)
         Haptics.hit()
+        Sonido.play(.bandera, notas: board.cells[i].isFlagged ? 0 : -5)
     }
 
     private func win() {
@@ -78,6 +85,8 @@ final class MinesweeperGame {
         board.flagAllMines()
         banner = ("¡Despejado!", "checkmark.seal.fill", true)
         Haptics.success()
+        Sonido.play(.nivel)
+        Impacto.golpe(.medio, color: Arcade.green)
         let level = level ?? .easy
         let seconds = elapsed(at: .now)
         let perSecond = level == .easy ? 5 : (level == .medium ? 4 : 3)
@@ -95,6 +104,8 @@ final class MinesweeperGame {
         banner = ("¡Boom!", "burst.fill", false)
         Haptics.thud()
         Haptics.error()
+        Sonido.play(.explosionGrande)
+        Impacto.golpe(.fuerte, color: Arcade.red)
         let score = board.cells.filter { $0.isRevealed && !$0.isMine }.count
         Task {
             guard await session.wait(.milliseconds(1800)) else { return }
@@ -183,6 +194,27 @@ struct MinesweeperBoardView: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .contentShape(Rectangle())
+                .estallidos(game.fx)
+                .task(id: board.exploded) {
+                    guard let first = board.exploded else { return }
+                    func spot(_ i: Int) -> (x: Int, y: Int) {
+                        let r = i / board.cols, c = i % board.cols
+                        return transposed ? (r, c) : (c, r)
+                    }
+                    // Revienta la que pisaste y luego las demás, de la más cercana a la más lejana.
+                    let origin = spot(first)
+                    let mines = board.cells.indices.filter { board.cells[$0].isMine }.sorted {
+                        let a = spot($0), b = spot($1)
+                        return hypot(Double(a.x - origin.x), Double(a.y - origin.y)) < hypot(Double(b.x - origin.x), Double(b.y - origin.y))
+                    }
+                    for (k, mine) in mines.prefix(14).enumerated() {
+                        let p = spot(mine)
+                        game.fx.lanza(casilla: p.y * dCols + p.x, columnas: dCols, filas: dRows, color: k == 0 ? Arcade.yellow : Arcade.red, cantidad: k == 0 ? 40 : 14, alcance: k == 0 ? 0.28 : 0.12)
+                        if k > 0 { Sonido.play(.explosion, notas: k, volumen: 0.4) }
+                        try? await Task.sleep(for: .milliseconds(k == 0 ? 220 : 70))
+                        if Task.isCancelled { return }
+                    }
+                }
                 .gesture(press(cell: cell, transposed: transposed, dRows: dRows, dCols: dCols))
 
                 if let banner = game.banner {

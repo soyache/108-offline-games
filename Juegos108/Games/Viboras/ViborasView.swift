@@ -152,6 +152,7 @@ struct ViborasView: View {
     private var pauseOverlay: some View {
         Button {
             Haptics.tap()
+            Sonido.play(.toque, notas: 4)
             paused = false
         } label: {
             VStack(spacing: 12) {

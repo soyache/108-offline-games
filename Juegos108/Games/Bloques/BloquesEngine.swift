@@ -102,6 +102,7 @@ final class BloquesEngine: SoloArcadeEngine {
     private(set) var level = 1
     private(set) var isOver = false
 
+    let fx = Chispas()
     private var rng: SoloArcadeRandom
     private var bag: [BloquesKind] = []
     private var gravityTimer = 0.0
@@ -247,7 +248,10 @@ final class BloquesEngine: SoloArcadeEngine {
         let moved = current.moved(dx, dy)
         guard isValid(moved) else { return false }
         self.current = moved
-        if dx != 0 { touchLock() }
+        if dx != 0 {
+            touchLock()
+            Sonido.play(.seleccion, notas: -5, volumen: 0.6)
+        }
         let row = moved.cells.map(\.y).max() ?? 0
         if row > lowestRow {
             lowestRow = row
@@ -276,6 +280,7 @@ final class BloquesEngine: SoloArcadeEngine {
                 self.current = candidate
                 touchLock()
                 Haptics.selection()
+                Sonido.play(.giro)
                 return
             }
         }
@@ -293,6 +298,12 @@ final class BloquesEngine: SoloArcadeEngine {
         self.current = current.moved(0, d)
         score += d * 2
         Haptics.hit()
+        Impacto.golpe(.leve)
+        // Estela de caída: chispas bajo cada columna de la pieza.
+        for x in Set(current.cells.map(\.x)) {
+            let bottom = (current.cells.filter { $0.x == x }.map(\.y).max() ?? 0) + d
+            fx.estallido(en: cellPoint(x, bottom), color: current.kind.color, cantidad: 5, velocidad: 170, direccion: -.pi / 2, apertura: .pi * 0.7)
+        }
         lock()
     }
 
@@ -309,6 +320,12 @@ final class BloquesEngine: SoloArcadeEngine {
         }
         holdUsed = true
         Haptics.selection()
+        Sonido.play(.voltear)
+    }
+
+    /// Centro de una celda del tablero en la cancha.
+    private func cellPoint(_ x: Int, _ y: Int) -> CGPoint {
+        CGPoint(x: (CGFloat(x) + 0.5) * Self.cell, y: (CGFloat(y - Self.hiddenRows) + 0.5) * Self.cell)
     }
 
     private func lock() {
@@ -328,12 +345,14 @@ final class BloquesEngine: SoloArcadeEngine {
 
         let full = (0..<Self.rows).filter { y in board[y].allSatisfy { $0 != nil } }
         if full.isEmpty {
+            Sonido.play(.caida)
             spawn()
         } else {
             clearingRows = full
             clearTimer = 0.28
             let n = min(full.count, 4)
             score += Self.lineScores[n] * level
+            let lines0 = lines
             lines += full.count
             let newLevel = lines / 10 + 1
             if newLevel > level {
@@ -343,6 +362,14 @@ final class BloquesEngine: SoloArcadeEngine {
                 banner = ("¡Cuádruple!", time + 1.2)
             }
             if n >= 3 { Haptics.success() } else { Haptics.thud() }
+            Sonido.play(n == 4 ? .cuadruple : .linea, notas: n == 4 ? 0 : (n - 1) * 3)
+            if newLevel > lines0 / 10 + 1 { Sonido.play(.nivel) }
+            Impacto.golpe(n == 4 ? .fuerte : n >= 2 ? .medio : .leve, color: n == 4 ? Arcade.cyan : nil)
+            for y in full {
+                for x in 0..<Self.columns {
+                    fx.estallido(en: cellPoint(x, y), color: board[y][x]?.color ?? .white, cantidad: n >= 3 ? 5 : 4, velocidad: 210, lado: 6, vida: 0.7, gravedad: 380)
+                }
+            }
         }
     }
 
@@ -391,6 +418,8 @@ final class BloquesEngine: SoloArcadeEngine {
         softDrop = false
         banner = ("Fin del juego", .infinity)
         Haptics.error()
+        Sonido.play(.derrota)
+        Impacto.golpe(.medio, color: Arcade.red)
     }
 
     /// Solo para pruebas: reemplaza el tablero y la pieza actual.

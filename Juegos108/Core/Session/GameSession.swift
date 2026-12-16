@@ -117,6 +117,7 @@ final class GameSession: Identifiable {
         seriesWins[index] += 1
         store?.recordMatch(gameID: definition.id, players: players, winnerIndex: index, scores: scores)
         outcome = .win(index)
+        Sonido.play(players[index].isBot ? .derrota : .victoria)
         Haptics.success()
     }
 
@@ -125,6 +126,7 @@ final class GameSession: Identifiable {
         seriesDraws += 1
         store?.recordMatch(gameID: definition.id, players: players, winnerIndex: nil, scores: scores)
         outcome = .draw
+        Sonido.play(.empate)
         Haptics.selection()
     }
 
@@ -133,6 +135,7 @@ final class GameSession: Identifiable {
         guard outcome == nil, !isAbandoned, let player = players.first else { return }
         let isRecord = store?.recordSolo(gameID: definition.id, player: player, score: score, higherIsBetter: higherIsBetter, level: level) ?? false
         outcome = .solo(score: score, isRecord: isRecord)
+        Sonido.play(isRecord ? .record : .finSolo)
         Haptics.success()
     }
 

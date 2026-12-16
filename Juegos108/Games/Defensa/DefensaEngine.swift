@@ -35,6 +35,7 @@ final class DefensaEngine: SoloArcadeEngine {
     private(set) var wave = 1
     private(set) var isOver = false
 
+    let fx = Chispas()
     private var rng: SoloArcadeRandom
     private var time = 0.0
     private var fireCooldown = 0.0
@@ -173,6 +174,7 @@ final class DefensaEngine: SoloArcadeEngine {
             if (firing || touchFiring), fireCooldown <= 0, shots.count < 3 {
                 shots.append(CGPoint(x: shipX, y: Self.shipY - 16))
                 fireCooldown = 0.32
+                Sonido.play(.disparo, volumen: 0.55)
             }
         }
 
@@ -210,6 +212,7 @@ final class DefensaEngine: SoloArcadeEngine {
             formation.x -= formationDirection * formationSpeed * CGFloat(dt)
             formationDirection *= -1
             formation.y += 12
+            Sonido.play(.pared, notas: -12)
         }
         if let b = formationBounds() {
             // Las naves borran los escudos al pasar
@@ -259,6 +262,7 @@ final class DefensaEngine: SoloArcadeEngine {
         } else if time >= nextSaucer {
             let fromLeft = Bool.random(using: &rng)
             saucer = (fromLeft ? -30 : Self.width + 30, fromLeft ? 1 : -1, [50, 100, 150, 200, 300].randomElement(using: &rng) ?? 100)
+            Sonido.play(.platillo)
             nextSaucer = time + Double.random(in: 18...28, using: &rng)
         }
     }
@@ -269,6 +273,7 @@ final class DefensaEngine: SoloArcadeEngine {
         shotLoop: for shot in shots {
             let shotRect = CGRect(x: shot.x - 1.5, y: shot.y - 6, width: 3, height: 12)
             if let i = shields.firstIndex(where: { $0.intersects(shotRect) }) {
+                fx.estallido(en: CGPoint(x: shields[i].midX, y: shields[i].midY), color: Arcade.green, cantidad: 3, velocidad: 70, lado: 3, vida: 0.3)
                 shields.remove(at: i)
                 continue
             }
@@ -281,11 +286,16 @@ final class DefensaEngine: SoloArcadeEngine {
                         score += pts
                         explosions.append((p, time, Self.rowColor(r), false))
                         Haptics.hit()
+                        // Mientras menos quedan, más agudo.
+                        Sonido.play(.explosion, notas: 10 - aliveCount / 4, volumen: 0.7)
+                        fx.estallido(en: p, color: Self.rowColor(r), cantidad: 12, velocidad: 150)
                         if aliveCount == 0 {
                             waveClearAt = time + 1.8
                             banner = ("¡Oleada superada!", time + 1.8)
                             enemyShots = []
                             Haptics.success()
+                            Sonido.play(.nivel)
+                            Impacto.golpe(.medio, color: Arcade.green)
                         }
                         continue shotLoop
                     }
@@ -297,6 +307,10 @@ final class DefensaEngine: SoloArcadeEngine {
                 popups.append(("+\(s.value)", CGPoint(x: s.x, y: 40), time))
                 saucer = nil
                 Haptics.success()
+                Sonido.play(.moneda)
+                Sonido.play(.explosion)
+                Impacto.golpe(.medio)
+                fx.estallido(en: CGPoint(x: s.x, y: 40), color: Arcade.magenta, cantidad: 30, velocidad: 230, lado: 5, vida: 0.7)
                 continue
             }
             remainingShots.append(shot)
@@ -309,6 +323,7 @@ final class DefensaEngine: SoloArcadeEngine {
         for shot in enemyShots {
             let shotRect = CGRect(x: shot.x - 2, y: shot.y - 6, width: 4, height: 12)
             if let i = shields.firstIndex(where: { $0.intersects(shotRect) }) {
+                fx.estallido(en: CGPoint(x: shields[i].midX, y: shields[i].midY), color: Arcade.green, cantidad: 3, velocidad: 70, lado: 3, vida: 0.3)
                 shields.remove(at: i)
                 continue
             }
@@ -325,6 +340,9 @@ final class DefensaEngine: SoloArcadeEngine {
         lives -= 1
         explosions.append((CGPoint(x: shipX, y: Self.shipY), time, shipColor, true))
         Haptics.thud()
+        Sonido.play(.explosionGrande)
+        Impacto.golpe(.fuerte, color: Arcade.red)
+        fx.estallido(en: CGPoint(x: shipX, y: Self.shipY), color: shipColor, cantidad: 36, velocidad: 260, lado: 5, vida: 0.9)
         enemyShots = []
         if lives <= 0 {
             gameOver()
@@ -339,6 +357,7 @@ final class DefensaEngine: SoloArcadeEngine {
         isOver = true
         banner = ("Fin del juego", .infinity)
         Haptics.error()
+        Sonido.play(.derrota)
     }
 
     /// Solo para pruebas.

@@ -19,6 +19,9 @@ final class ReversiGame {
         self.legal = board.legalMoves(for: current)
     }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+
     var currentIsBot: Bool { session.players[current].isBot }
 
     func start() { scheduleBotIfNeeded() }
@@ -26,17 +29,27 @@ final class ReversiGame {
     func tap(_ index: Int) {
         guard !isOver, !currentIsBot else { return }
         guard legal.contains(index) else {
-            if board.cells[index] == nil { Haptics.error() }
+            if board.cells[index] == nil {
+                Haptics.error()
+                Sonido.play(.error)
+            }
             return
         }
         play(index)
     }
 
     private func play(_ index: Int) {
+        let before = board.cells
         board.play(current, at: index)
         lastMove = index
         notice = nil
         Haptics.hit()
+        Sonido.play(.ficha)
+        let flipped = before.indices.filter { before[$0] == 1 - current && board.cells[$0] == current }
+        Sonido.racha(.voltear, veces: flipped.count)
+        let color = session.players[current].color
+        for i in flipped { fx.lanza(casilla: i, columnas: 8, filas: 8, color: color, cantidad: 6, alcance: 0.07) }
+        if flipped.count >= 6 { Impacto.golpe(.medio, color: color) }
         advance()
     }
 
@@ -49,6 +62,7 @@ final class ReversiGame {
         } else if board.hasMove(for: current) {
             notice = "\(session.players[next].name) no puede jugar y pasa"
             Haptics.selection()
+            Sonido.play(.atajada, volumen: 0.6)
             legal = board.legalMoves(for: current)
             scheduleBotIfNeeded()
         } else {
@@ -166,6 +180,7 @@ struct ReversiBoardView: View {
             .animation(.easeOut(duration: 0.15), value: game.board)
             .pixelated(3)
             .frame(width: side, height: side)
+            .estallidos(game.fx)
             .allowsHitTesting(false)
             .padding(6)
             .background(Arcade.green)

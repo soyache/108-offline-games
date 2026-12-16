@@ -89,6 +89,7 @@ final class EscuadronEngine {
     private var rng: SoloArcadeRandom
     private var finishAt: Double?
     private var pendingWinner: Int?
+    private var lastCount = 99
 
     static let extraNames = ["Halcón", "Cometa", "Orión"]
     static let extraColors: [Color] = [Retro.yellow, Retro.green, Retro.magenta, Retro.orange, .white, Retro.cyan, Retro.red]
@@ -172,6 +173,11 @@ final class EscuadronEngine {
             isOver = true
             onFinish?(pendingWinner ?? 0, sessionScores)
         }
+        let count = max(0, Int(ceil(Self.countdown - time)))
+        if count != lastCount {
+            lastCount = count
+            Sonido.play(count == 0 ? .salida : .cuenta)
+        }
         guard !isCountingDown else { return }
 
         for i in ships.indices where ships[i].alive {
@@ -234,7 +240,10 @@ final class EscuadronEngine {
         let dir = CGVector(dx: cos(s.angle), dy: sin(s.angle))
         let muzzle = CGPoint(x: s.pos.x + dir.dx * 22, y: s.pos.y + dir.dy * 22)
         bullets.append(Bullet(pos: muzzle, vel: CGVector(dx: dir.dx * Self.bulletSpeed + s.vel.dx * 0.4, dy: dir.dy * Self.bulletSpeed + s.vel.dy * 0.4), life: Self.bulletLife, owner: i))
-        if case .human = s.controller { Haptics.tap() }
+        if case .human(let seat) = s.controller {
+            Haptics.tap()
+            Sonido.play(.disparo, notas: seat == 0 ? 0 : 5, volumen: 0.7)
+        }
     }
 
     private func updateBullets(_ dt: Double) {
@@ -260,7 +269,13 @@ final class EscuadronEngine {
         guard ships[i].shield <= 0 else { return }
         ships[i].hp -= 1
         ships[i].hitFlash = 0.14
-        if case .human = ships[i].controller { Haptics.hit() }
+        if case .human = ships[i].controller {
+            Haptics.hit()
+            Sonido.play(.impacto)
+            Impacto.golpe(.leve)
+        } else if case .human = ships[attacker].controller {
+            Sonido.play(.impacto, notas: 7, volumen: 0.6)
+        }
         if ships[i].hp <= 0 { destroy(i, by: attacker) }
     }
 
@@ -271,6 +286,13 @@ final class EscuadronEngine {
         sparks(at: ships[i].pos, color: Retro.yellow, count: 18, speed: 180)
         particles.append(Particle(pos: ships[i].pos, vel: .zero, life: 0.6, maxLife: 0.6, color: ships[i].color, size: 70, ring: true))
         Haptics.thud()
+        if case .human = ships[i].controller {
+            Sonido.play(.explosionGrande)
+            Impacto.golpe(.fuerte, color: ships[i].color)
+        } else {
+            Sonido.play(.explosion)
+            Impacto.golpe(.medio)
+        }
         if let attacker {
             ships[attacker].kills += 1
             messages.append(Message(text: "\(ships[attacker].name) derribó a \(ships[i].name)", color: ships[attacker].color, time: time))

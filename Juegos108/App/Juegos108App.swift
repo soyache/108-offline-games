@@ -14,6 +14,7 @@ struct Juegos108App: App {
                 .environment(store)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
+                .task { Sonido.preparar() }
         }
     }
 }

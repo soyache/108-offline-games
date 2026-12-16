@@ -30,6 +30,10 @@ final class TanksGame {
 
     static let explosionDuration = 0.7
 
+    /// Tierra y chispas que vuelan al explotar (coordenadas de pantalla; las crea quien dibuja).
+    @ObservationIgnored let fx = Chispas()
+    @ObservationIgnored var sparkedAt: Date?
+
     init(session: GameSession) {
         self.session = session
         var g = SystemRandomNumberGenerator()
@@ -47,12 +51,14 @@ final class TanksGame {
         guard isHumanTurn else { return }
         angle[current] = min(180, max(0, angle[current] + delta))
         Haptics.selection()
+        Sonido.play(.seleccion)
     }
 
     func nudge(power delta: Double) {
         guard isHumanTurn else { return }
         power[current] = min(100, max(5, power[current] + delta))
         Haptics.selection()
+        Sonido.play(.seleccion, notas: 4)
     }
 
     /// Apuntar arrastrando desde el tanque (en coordenadas del mundo).
@@ -79,6 +85,8 @@ final class TanksGame {
         shotAnimDuration = min(3.2, max(0.5, s.duration / 1.7))
         phase = .flying
         Haptics.thud()
+        Sonido.play(.canon)
+        Impacto.golpe(.leve)
         Task {
             guard await session.wait(.seconds(shotAnimDuration)) else { return }
             impact(s)
@@ -91,7 +99,15 @@ final class TanksGame {
         if let p = s.impactPoint {
             explosion = (p, .now)
             phase = .exploding
-            if lastDamage.contains(where: { $0 > 0 }) { Haptics.thud() } else { Haptics.hit() }
+            if lastDamage.contains(where: { $0 > 0 }) {
+                Haptics.thud()
+                Sonido.play(.explosionGrande)
+                Impacto.golpe(.fuerte, color: Arcade.red)
+            } else {
+                Haptics.hit()
+                Sonido.play(.explosion)
+                Impacto.golpe(.medio)
+            }
         }
         shot = nil
         Task {
@@ -466,6 +482,15 @@ private struct TanksBattlefield: View {
             ctx.fill(ring(1), with: .color(Arcade.red))
             ctx.fill(ring(0.7), with: .color(Arcade.yellow))
             ctx.fill(ring(0.35), with: .color(.white))
+            if game.sparkedAt != e.start {
+                game.sparkedAt = e.start
+                game.fx.limpia()
+                // Todo sale hacia arriba y cae por su peso.
+                game.fx.estallido(en: c, color: Arcade.orange, cantidad: 34, velocidad: 330, lado: 6, vida: 1, gravedad: 620, direccion: -.pi / 2, apertura: .pi * 0.9)
+                game.fx.estallido(en: c, color: Arcade.green, cantidad: 26, velocidad: 260, lado: 7, vida: 1, gravedad: 620, direccion: -.pi / 2, apertura: .pi * 1.1)
+            }
+            game.fx.avanza(hasta: now)
+            game.fx.dibuja(ctx)
         }
     }
 

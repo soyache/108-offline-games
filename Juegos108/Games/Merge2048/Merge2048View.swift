@@ -12,6 +12,8 @@ final class Merge2048Game {
     private(set) var reached2048 = false
     var showWinBanner = false
     var undosLeft = 3
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
 
     init(session: GameSession) {
         self.session = session
@@ -24,17 +26,38 @@ final class Merge2048Game {
         let before = board
         guard board.slide(direction) else {
             Haptics.selection()
+            Sonido.play(.pared, notas: -5)
             return
         }
         history.append(before)
         if history.count > 20 { history.removeFirst() }
         moves += 1
         board.spawn()
-        if board.tiles.contains(where: \.merged) { Haptics.hit() } else { Haptics.tap() }
+        let merged = board.tiles.filter(\.merged)
+        if let biggest = merged.map(\.value).max() {
+            Haptics.hit()
+            // 4, 8, 16…: cada ficha más grande sube un escalón.
+            let step = biggest.trailingZeroBitCount - 2
+            Sonido.play(.combinar, notas: min(22, step * 2))
+            for tile in merged {
+                let big = tile.value >= 128
+                fx.lanza(
+                    casilla: tile.row * 4 + tile.col, columnas: 4, filas: 4,
+                    color: tile.value > 2048 ? .white : Merge2048TileView.color(for: tile.value),
+                    cantidad: big ? 30 : 12, alcance: big ? 0.24 : 0.15
+                )
+            }
+            if biggest >= 512 { Impacto.golpe(.medio, color: Arcade.yellow) } else if biggest >= 128 { Impacto.golpe(.leve) }
+        } else {
+            Haptics.tap()
+            Sonido.play(.carta, volumen: 0.6)
+        }
         if !reached2048, board.maxTile >= 2048 {
             reached2048 = true
             showWinBanner = true
             Haptics.success()
+            Sonido.play(.record)
+            Impacto.golpe(.fuerte, color: Arcade.magenta)
             Task {
                 guard await session.wait(.seconds(2)) else { return }
                 showWinBanner = false
@@ -43,6 +66,8 @@ final class Merge2048Game {
         if !board.canMove {
             isOver = true
             Haptics.error()
+            Sonido.play(.derrota)
+            Impacto.golpe(.medio, color: Arcade.red)
             Task {
                 guard await session.wait(.milliseconds(1200)) else { return }
                 session.finishSolo(score: board.score)
@@ -135,6 +160,7 @@ struct Merge2048BoardView: View {
                 }
             }
             .frame(width: side, height: side)
+            .estallidos(game.fx)
             .animation(.linear(duration: 0.14), value: game.board.tiles)
             .animation(.linear(duration: 0.14), value: game.showWinBanner)
             .contentShape(Rectangle())

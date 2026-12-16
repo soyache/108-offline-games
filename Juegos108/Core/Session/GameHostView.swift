@@ -13,6 +13,7 @@ struct GameHostView: View {
 
             session.definition.makeView(session)
                 .id(session.round)
+                .recibeImpactos()
                 .transition(.opacity)
 
             if let outcome = session.outcome {
@@ -39,7 +40,7 @@ struct GameHostView: View {
         .animation(.linear(duration: 0.14), value: session.outcome)
         .arcadeDialog(
             "¿Salir de la partida?", isPresented: $confirmExit, message: "La ronda actual no se guardará.",
-            confirm: "Salir", cancel: "Seguir"
+            confirm: "Salir", cancel: "Seguir", muestraSonido: true
         ) { exit() }
         .scanlines()
         .statusBarHidden()
@@ -53,6 +54,8 @@ struct GameHostView: View {
 
     private var closeButton: some View {
         Button {
+            Haptics.tap()
+            Sonido.play(.toque)
             confirmExit = true
         } label: {
             Text("X")
@@ -101,6 +104,7 @@ struct ResultOverlay: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.7).ignoresSafeArea()
+            if celebra { ConfetiPixel() }
 
             VStack(spacing: 20) {
                 header
@@ -118,6 +122,15 @@ struct ResultOverlay: View {
             .frame(maxWidth: 380)
             .arcadeFrame(frameColor, lineWidth: 4)
             .padding(24)
+        }
+    }
+
+    /// Hay confeti si ganó una persona o si cayó un récord.
+    private var celebra: Bool {
+        switch outcome {
+        case .win(let index): session.players[index].isHuman
+        case .draw: false
+        case .solo(_, let isRecord): isRecord
         }
     }
 
@@ -157,14 +170,39 @@ struct ResultOverlay: View {
                         .font(Arcade.font(20))
                         .foregroundStyle(Theme.accent)
                 }
-                Text("\(score)")
-                    .font(Theme.titleFont(64))
-                    .foregroundStyle(.white)
+                PuntajeQueSube(total: score)
                 Text("puntos")
                     .font(Arcade.font(17))
                     .foregroundStyle(Theme.secondaryText)
             }
         }
+    }
+}
+
+/// El puntaje final cuenta desde cero, como en las máquinas.
+struct PuntajeQueSube: View {
+    let total: Int
+    @State private var visto = 0
+    @Environment(\.accessibilityReduceMotion) private var quieto
+
+    var body: some View {
+        Text("\(visto)")
+            .font(Theme.titleFont(64))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .accessibilityLabel("\(total)")
+            .task {
+                let pasos = min(18, abs(total))
+                if !quieto, pasos > 1 {
+                    for paso in 1..<pasos {
+                        visto = total * paso / pasos
+                        try? await Task.sleep(for: .milliseconds(38))
+                        if Task.isCancelled { break }
+                    }
+                }
+                visto = total
+            }
     }
 }
 

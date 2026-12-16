@@ -31,6 +31,24 @@ colores puros y dibujos de píxeles gordos. Todo juego nuevo la sigue.
 | `.arcadeDialog(...)` | Sustituye a `alert` y `confirmationDialog` |
 | `PlayerAvatar`, `DuelHUD`, `PuzzleHUD` | Ya vienen con el estilo |
 
+## Sonido y efectos (obligatorio en cada juego)
+
+Cada acción lleva tres cosas a la vez: vibración, sonido y algo que se ve.
+
+| Pieza | Para qué |
+|---|---|
+| `Sonido.play(.ficha, notas: 3, volumen: 0.8)` | Un efecto de `Sfx`. `notas` lo sube en semitonos: úsalo en rachas y combos |
+| `Sonido.racha(.voltear, veces: 5)` | El mismo efecto seguido, cada vez más agudo |
+| `Impacto.golpe(.fuerte, color: player.color)` | Sacude la pantalla y enciende el marco. `.fuerte` solo para goles, choques y explosiones |
+| `Chispas` | Partículas para juegos en `Canvas`. Con `SoloArcadeKit` basta `let fx = Chispas()` y lanzar: la pantalla las mueve y dibuja |
+| `FxTablero` + `.estallidos(game.fx)` | Partículas para tableros hechos con vistas |
+| `EstallidoView` | Un estallido suelto que se reproduce al aparecer |
+
+- Los sonidos son recetas de notas en `Core/Audio/Sfx.swift`, sin archivos. No copies melodías ni efectos de juegos conocidos.
+- La app ya pone los de menús, ganar, perder, empatar y récord (`GameSession`), y el confeti.
+- El botón de sonido está en el catálogo y en el aviso de salir. Se respeta el modo silencio del teléfono.
+- Nada de parpadeos rápidos a pantalla completa. Con "Reducir movimiento" no hay sacudida.
+
 Las líneas de televisor (`.scanlines()`) ya las ponen la app y `GameHostView`: no las agregues en tu juego.
 
 ## Cómo usar `.pixelated`

@@ -184,6 +184,7 @@ struct ArcadeIconButton: View {
     var body: some View {
         Button {
             Haptics.tap()
+            Sonido.play(.toque)
             action()
         } label: {
             ArcadeSymbol(systemName: symbol)
@@ -204,7 +205,7 @@ extension View {
     /// Pregunta con dos botones, en lugar de las alertas del sistema.
     func arcadeDialog(
         _ title: String, isPresented: Binding<Bool>, message: String? = nil,
-        confirm: String, cancel: String = "Cancelar", action: @escaping () -> Void
+        confirm: String, cancel: String = "Cancelar", muestraSonido: Bool = false, action: @escaping () -> Void
     ) -> some View {
         overlay {
             if isPresented.wrappedValue {
@@ -227,6 +228,7 @@ extension View {
                             action()
                         }
                         .buttonStyle(SecondaryButtonStyle(color: Arcade.red))
+                        if muestraSonido { BotonSonido(conTexto: true) }
                     }
                     .multilineTextAlignment(.center)
                     .padding(22)

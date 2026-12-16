@@ -65,13 +65,25 @@ final class DartsGame {
     private func land(_ point: CGPoint) {
         let hit = DartsBoard.score(at: point)
         turnDarts.append(PlacedDart(position: point, player: current, hit: hit))
-        if hit.points == 0 { Haptics.tap() } else if hit.multiplier >= 2 { Haptics.thud() } else { Haptics.hit() }
+        if hit.points == 0 {
+            Haptics.tap()
+            Sonido.play(.dardo, notas: -7)
+        } else if hit.multiplier >= 2 {
+            Haptics.thud()
+            Sonido.play(.diana, notas: hit.multiplier == 3 ? 5 : 0)
+            Impacto.golpe(hit.multiplier == 3 ? .medio : .leve)
+        } else {
+            Haptics.hit()
+            Sonido.play(.dardo)
+        }
 
         let after = remaining[current] - hit.points
         if after < 0 {
             remaining[current] = turnStart
             message = "¡Te pasaste! \(hit.label) no cuenta"
             Haptics.error()
+            Sonido.play(.error)
+            Impacto.golpe(.medio, color: Arcade.red)
             endTurn()
         } else if after == 0 {
             remaining[current] = 0
@@ -209,6 +221,14 @@ struct DartboardView: View {
                 }
 
                 ForEach(game.turnDarts) { dart in
+                    if dart.hit.points > 0 {
+                        // Doble y triple revientan más grande.
+                        let boom = CGFloat(dart.hit.multiplier)
+                        EstallidoView(color: game.session.players[dart.player].color, cantidad: 8 + Int(boom) * 9, alcance: 30 + boom * 26)
+                            .frame(width: 260, height: 260)
+                            .position(screen(dart.position, center, radius))
+                            .allowsHitTesting(false)
+                    }
                     DartMarker(color: game.session.players[dart.player].color, label: dart.hit.label)
                         .position(screen(dart.position, center, radius))
                         .transition(.identity)
@@ -235,6 +255,7 @@ struct DartboardView: View {
                         if fingerAim == nil {
                             aimStart = .now
                             Haptics.selection()
+                            Sonido.play(.seleccion)
                         }
                         let raised = CGPoint(x: value.location.x, y: value.location.y - fingerOffset)
                         fingerAim = normalized(raised, center, radius)

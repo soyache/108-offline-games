@@ -48,11 +48,13 @@ struct CatalogView: View {
             HStack(spacing: 12) { heroTitle(size: 40) }
             HStack(spacing: 10) { heroTitle(size: 33) }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("108 Juegos")
         .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 54)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .overlay(alignment: .trailing) { BotonSonido() }
+        .padding(.top, 14)
     }
 
     @ViewBuilder private func heroTitle(size: CGFloat) -> some View {
@@ -70,6 +72,7 @@ struct CatalogView: View {
                 ForEach(games) { game in
                     Button {
                         Haptics.tap()
+                        Sonido.play(.toque)
                         path.append(game.id)
                     } label: {
                         GameCard(definition: game)

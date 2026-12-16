@@ -51,6 +51,10 @@ final class MemoryMatchGame {
     /// Columnas fijas desde la primera carta: al girar o doblar el teléfono nada cambia de lugar.
     private(set) var columns: Int?
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+    @ObservationIgnored private var streak = 0
+
     init(session: GameSession) {
         self.session = session
     }
@@ -80,12 +84,24 @@ final class MemoryMatchGame {
             return
         case .first:
             Haptics.tap()
+            Sonido.play(.voltear)
         case .match:
             Haptics.hit()
             lastMatch = board.cards[i].face
+            // Las parejas seguidas suben de tono.
+            Sonido.play(.par, notas: min(12, streak * 2))
+            streak += 1
+            let color = MemoryMatchFaces.all[board.cards[i].face % MemoryMatchFaces.all.count].color
+            let cols = columns ?? shown
+            for k in board.cards.indices where board.cards[k].face == board.cards[i].face {
+                fx.lanza(casilla: k, columnas: cols, filas: board.cards.count / max(1, cols), color: color, cantidad: 24, alcance: 0.16)
+            }
             if board.isComplete { win() }
         case .miss:
             Haptics.selection()
+            Sonido.play(.voltear)
+            Sonido.play(.error, volumen: 0.5)
+            streak = 0
             let movesAtMiss = board.moves
             Task {
                 guard await session.wait(.milliseconds(850)) else { return }
@@ -98,6 +114,8 @@ final class MemoryMatchGame {
         isOver = true
         endDate = .now
         Haptics.success()
+        Sonido.play(.nivel)
+        Impacto.golpe(.medio, color: Arcade.magenta)
         let pairs = board.pairs
         let extraMoves = max(0, board.moves - pairs)
         let base = pairs * 100
@@ -182,6 +200,7 @@ struct MemoryMatchGrid: View {
                 }
             }
             .frame(width: totalW, height: totalH, alignment: .topLeading)
+            .estallidos(game.fx)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.linear(duration: 0.14), value: game.isOver)
         }

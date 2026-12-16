@@ -47,6 +47,9 @@ final class BattleshipGame {
     /// Mar al que dispara quien mira.
     var targetIndex: Int { 1 - viewer }
 
+    /// Estallidos de cada mar (el de `players[i]`).
+    @ObservationIgnored let fx = [FxTablero(), FxTablero()]
+
     func start() { scheduleBotIfNeeded() }
 
     // MARK: Colocación
@@ -55,11 +58,13 @@ final class BattleshipGame {
         guard case .placing(let p) = phase else { return }
         grids[p] = BattleshipGrid.random()
         Haptics.selection()
+        Sonido.racha(.voltear, veces: 3)
     }
 
     func confirmPlacement() {
         guard case .placing = phase else { return }
         Haptics.hit()
+        Sonido.play(.ficha)
         if let next = pendingPlacement.first {
             pendingPlacement.removeFirst()
             phase = .placing(next)
@@ -84,8 +89,12 @@ final class BattleshipGame {
 
     func tap(_ cell: Int) {
         guard phase == .battle, curtainFor == nil, !isResolving, !currentIsBot, viewer == current else { return }
-        guard !grids[1 - current].shots.contains(cell) else { Haptics.error(); return }
+        guard !grids[1 - current].shots.contains(cell) else { Haptics.error(); Sonido.play(.error); return }
         fire(at: cell)
+    }
+
+    private func splash(_ cell: Int, on target: Int, color: Color, count: Int) {
+        fx[target].lanza(casilla: cell, columnas: BattleshipGrid.size, filas: BattleshipGrid.size, color: color, cantidad: count, alcance: 0.13)
     }
 
     private func fire(at cell: Int) {
@@ -93,9 +102,23 @@ final class BattleshipGame {
         guard let result = grids[target].fire(at: cell) else { return }
         lastShot = (cell, result)
         switch result {
-        case .miss: Haptics.tap()
-        case .hit: Haptics.hit()
-        case .sunk: Haptics.thud()
+        case .miss:
+            Haptics.tap()
+            Sonido.play(.agua)
+            splash(cell, on: target, color: Arcade.cyan, count: 12)
+        case .hit:
+            Haptics.hit()
+            Sonido.play(.explosion)
+            Impacto.golpe(.medio)
+            splash(cell, on: target, color: Arcade.orange, count: 26)
+        case .sunk:
+            Haptics.thud()
+            Sonido.play(.explosionGrande)
+            Impacto.golpe(.fuerte, color: Arcade.red)
+            // Revienta el barco completo.
+            if let i = grids[target].shipIndex(at: cell) {
+                for c in grids[target].ships[i].cells { splash(c, on: target, color: Arcade.red, count: 20) }
+            }
         }
         if grids[target].allSunk {
             phase = .over
@@ -256,6 +279,7 @@ struct BattleshipBattleView: View {
                         color: game.session.players[game.viewer].color,
                         revealShips: game.phase == .over,
                         lastShot: game.current == game.viewer ? game.lastShot?.cell : nil,
+                        fx: game.fx[game.targetIndex],
                         onTap: { game.tap($0) }
                     )
                 }
@@ -265,7 +289,8 @@ struct BattleshipBattleView: View {
                         grid: game.grids[game.viewer],
                         color: game.session.players[game.viewer].color,
                         revealShips: true,
-                        lastShot: game.current != game.viewer ? game.lastShot?.cell : nil
+                        lastShot: game.current != game.viewer ? game.lastShot?.cell : nil,
+                        fx: game.fx[game.viewer]
                     )
                 }
                 .frame(width: fleet, height: fleet + labels)
@@ -291,6 +316,7 @@ struct BattleshipSeaView: View {
     let color: Color
     var revealShips: Bool
     var lastShot: Int? = nil
+    var fx = FxTablero()
     var onTap: ((Int) -> Void)? = nil
 
     private let n = BattleshipGrid.size
@@ -308,6 +334,7 @@ struct BattleshipSeaView: View {
             .allowsHitTesting(false)
             .background(Arcade.darkBlue)
             .overlay(Rectangle().strokeBorder(Arcade.cyan, lineWidth: 3))
+            .estallidos(fx)
             .overlay {
                 if let lastShot {
                     BattleshipSplash(isHit: grid.shipIndex(at: lastShot) != nil)

@@ -61,6 +61,7 @@ struct RootView: View {
                 let isOn = item == section
                 Button {
                     Haptics.selection()
+                    Sonido.play(.seleccion)
                     section = item
                 } label: {
                     Text(item.rawValue)

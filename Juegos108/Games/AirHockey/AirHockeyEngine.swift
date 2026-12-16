@@ -28,6 +28,8 @@ final class AirHockeyEngine {
     private var lastTime: Date?
     private var resumeAt: Date?
     private var goalFlash: (player: Int, at: Date)?
+    /// Chispas de golpes y puntos, en coordenadas de pantalla.
+    private let fx = Chispas()
     private var hitGlow: [Double] = [0, 0]
     private var botJitter: [CGFloat] = [0, 0]
     private var trail: [CGPoint] = []
@@ -73,6 +75,7 @@ final class AirHockeyEngine {
         }
         let dt = CGFloat(min(max(now.timeIntervalSince(lastTime ?? now), 0), 1.0 / 30.0))
         lastTime = now
+        fx.avanza(Double(dt))
         guard !isOver, dt > 0 else { return }
 
         hitGlow = hitGlow.map { max(0, $0 - Double(dt) * 3) }
@@ -123,24 +126,32 @@ final class AirHockeyEngine {
 
     private func walls(now: Date) {
         let r = puckRadius
-        if puck.y < r + rail { puck.y = r + rail; puckVel.dy = abs(puckVel.dy) * 0.92; Haptics.selection() }
-        if puck.y > W - r - rail { puck.y = W - r - rail; puckVel.dy = -abs(puckVel.dy) * 0.92; Haptics.selection() }
+        if puck.y < r + rail { puck.y = r + rail; puckVel.dy = abs(puckVel.dy) * 0.92; railHit() }
+        if puck.y > W - r - rail { puck.y = W - r - rail; puckVel.dy = -abs(puckVel.dy) * 0.92; railHit() }
 
         let inMouth = abs(puck.y - W / 2) < goalWidth / 2 - r * 0.3
         if puck.x < r + rail {
             if inMouth {
                 if puck.x < -r { goal(by: 1, now: now) }
             } else {
-                puck.x = r + rail; puckVel.dx = abs(puckVel.dx) * 0.92
+                puck.x = r + rail; puckVel.dx = abs(puckVel.dx) * 0.92; railHit()
             }
         }
         if puck.x > L - r - rail {
             if inMouth {
                 if puck.x > L + r { goal(by: 0, now: now) }
             } else {
-                puck.x = L - r - rail; puckVel.dx = -abs(puckVel.dx) * 0.92
+                puck.x = L - r - rail; puckVel.dx = -abs(puckVel.dx) * 0.92; railHit()
             }
         }
+    }
+
+    private func railHit() {
+        // Un disco casi quieto contra la orilla no hace ruido.
+        guard hypot(puckVel.dx, puckVel.dy) > W * 0.25 else { return }
+        Haptics.selection()
+        Sonido.play(.pared, notas: 5)
+        fx.estallido(en: toScreen(puck), color: Arcade.cyan, cantidad: 5, velocidad: 100)
     }
 
     private func collide(mallet i: Int) {
@@ -160,7 +171,14 @@ final class AirHockeyEngine {
             puckVel.dx -= (1 + e) * along * n.dx
             puckVel.dy -= (1 + e) * along * n.dy
             hitGlow[i] = 1
-            Haptics.hit()
+            let force = min(1, -along / (W * 2.5))
+            if force > 0.06 {
+                Haptics.hit()
+                Sonido.play(.rebote, notas: Int(force * 10) - 3)
+                let contact = CGPoint(x: m.x + n.dx * malletRadius, y: m.y + n.dy * malletRadius)
+                fx.estallido(en: toScreen(contact), color: players[i].color, cantidad: 4 + Int(force * 18), velocidad: 110 + force * 200)
+                if force > 0.8 { Impacto.golpe(.leve) }
+            }
             refreshJitter()
         }
         let speed = hypot(puckVel.dx, puckVel.dy)
@@ -173,6 +191,11 @@ final class AirHockeyEngine {
         scores[scorer] += 1
         goalFlash = (scorer, now)
         Haptics.thud()
+        let mouth = toScreen(CGPoint(x: scorer == 0 ? L : 0, y: W / 2))
+        fx.estallido(en: mouth, color: players[scorer].color, cantidad: 48, velocidad: 400, lado: 7, vida: 0.8)
+        fx.onda(en: mouth, color: players[scorer].color, radio: 100)
+        Impacto.golpe(.fuerte, color: players[scorer].color)
+        Sonido.play(.gol)
         if scores[scorer] >= Self.winningScore {
             isOver = true
             onGameOver?(scorer, scores)
@@ -339,6 +362,7 @@ final class AirHockeyEngine {
             ctx.fill(circle(m, R * 0.46), with: .color(players[i].color))
             ctx.fill(circle(m, R * 0.2), with: .color(.white))
         }
+        fx.dibuja(ctx)
     }
 
     /// Marcadores y avisos (van nítidos).

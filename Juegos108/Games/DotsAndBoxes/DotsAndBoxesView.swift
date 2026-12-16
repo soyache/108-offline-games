@@ -16,6 +16,11 @@ final class DotsAndBoxesGame {
         self.current = session.startingPlayerIndex
     }
 
+    /// Estallidos sobre el tablero.
+    @ObservationIgnored let fx = FxTablero()
+    /// Cuadros cerrados en este turno: cada uno suena más agudo.
+    @ObservationIgnored private var chain = 0
+
     var currentIsBot: Bool { session.players[current].isBot }
 
     func start() { scheduleBotIfNeeded() }
@@ -30,8 +35,14 @@ final class DotsAndBoxesGame {
         lastLine = line
         if closed.isEmpty {
             Haptics.tap()
+            Sonido.play(.trazo, notas: current == 0 ? 0 : 3)
+            chain = 0
         } else {
             Haptics.success()
+            Sonido.play(.caja, notas: min(12, chain * 2))
+            chain += closed.count
+            Impacto.golpe(closed.count > 1 ? .medio : .leve)
+            for box in closed { fx.lanza(casilla: box, columnas: board.n, filas: board.n, color: session.players[current].color, cantidad: 20, alcance: 0.15) }
         }
         if board.isOver {
             isOver = true
@@ -181,6 +192,7 @@ struct DotsAndBoxesBoardView: View {
             }
             // Alineado arriba a la izquierda: centrado, el dibujo quedaba corrido respecto a los toques.
             .frame(width: side, height: side, alignment: .topLeading)
+            .estallidos(game.fx)
             .contentShape(Rectangle().inset(by: -cell * 0.3))
             .onTapGesture { location in
                 if let line = nearestFreeLine(to: location, cell: cell) {

@@ -30,6 +30,7 @@ final class RPSGame {
         guard phase == .choosing, picks[player] == nil, session.players[player].isHuman else { return }
         picks[player] = hand
         Haptics.tap()
+        Sonido.play(.ficha, notas: player * 5)
         checkBothReady()
     }
 
@@ -57,11 +58,22 @@ final class RPSGame {
             for step in 0..<3 {
                 withAnimation(.linear(duration: 0.14)) { phase = .countdown(step) }
                 Haptics.selection()
+                Sonido.play(.cuenta, notas: step * 3)
                 guard await session.wait(.milliseconds(420)) else { return }
             }
             let w = match.play(a, b)
             withAnimation(.linear(duration: 0.14)) { phase = .reveal(winner: w) }
-            if w == nil { Haptics.selection() } else { Haptics.thud() }
+            if let w {
+                Haptics.thud()
+                let hand = w == 0 ? a : b
+                // Cada mano gana con su propio golpe: aplasta, envuelve o corta.
+                Sonido.play(hand == .rock ? .explosion : hand == .paper ? .voltear : .captura)
+                Sonido.play(.par)
+                Impacto.golpe(hand == .rock ? .fuerte : .medio, color: session.players[w].color)
+            } else {
+                Haptics.selection()
+                Sonido.play(.pared)
+            }
             guard await session.wait(.milliseconds(1700)) else { return }
             if let final = match.winner {
                 phase = .over
@@ -315,6 +327,13 @@ private struct RPSScene: View {
             .frame(width: size, height: size)
             .arcadeFrame(won ? Arcade.yellow : color, lineWidth: won ? 6 : 3)
             .opacity(lost ? 0.45 : 1)
+            .background {
+                if won {
+                    EstallidoView(color: color, cantidad: 40, alcance: size * 0.9)
+                        .frame(width: size * 3, height: size * 3)
+                        .allowsHitTesting(false)
+                }
+            }
             .accessibilityLabel("\(game.session.players[player].name): \(h.title)")
     }
 }

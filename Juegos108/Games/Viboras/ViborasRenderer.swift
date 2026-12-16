@@ -46,6 +46,7 @@ struct ViborasRenderer {
         drawBorder(w)
         drawFood(w)
         drawSnakes(w)
+        engine.fx.dibuja(w)
     }
 
     private func drawFloor(_ ctx: GraphicsContext) {

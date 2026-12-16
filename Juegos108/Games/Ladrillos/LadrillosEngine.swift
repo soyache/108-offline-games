@@ -82,6 +82,9 @@ final class LadrillosEngine: SoloArcadeEngine {
     private(set) var level = 1
     private(set) var isOver = false
 
+    let fx = Chispas()
+    /// Ladrillos rotos sin tocar la paleta: suben el tono.
+    private var chain = 0
     private var rng: SoloArcadeRandom
     private var aimX: CGFloat?
     private var held: Set<SoloArcadeButton> = []
@@ -89,7 +92,6 @@ final class LadrillosEngine: SoloArcadeEngine {
     private var slowUntil = 0.0
     private var time = 0.0
     private var banner: (text: String, until: Double)?
-    private var particles: [(position: CGPoint, velocity: CGVector, born: Double, color: Color)] = []
     private var paddleFlash = 0.0
     private var levelClearAt: Double?
 
@@ -187,6 +189,7 @@ final class LadrillosEngine: SoloArcadeEngine {
             return b
         }
         Haptics.tap()
+        Sonido.play(.salto)
     }
 
     private func clampPaddle(_ x: CGFloat) -> CGFloat {
@@ -200,7 +203,6 @@ final class LadrillosEngine: SoloArcadeEngine {
         time += dt
         guard !isOver else { return }
         paddleFlash = max(0, paddleFlash - dt * 4)
-        particles.removeAll { time - $0.born > 0.6 }
 
         if let levelClearAt {
             if time >= levelClearAt {
@@ -255,9 +257,9 @@ final class LadrillosEngine: SoloArcadeEngine {
             b.position.x += b.velocity.dx * h
             b.position.y += b.velocity.dy * h
 
-            if b.position.x < r { b.position.x = r; b.velocity.dx = abs(b.velocity.dx) }
-            if b.position.x > Self.width - r { b.position.x = Self.width - r; b.velocity.dx = -abs(b.velocity.dx) }
-            if b.position.y < r { b.position.y = r; b.velocity.dy = abs(b.velocity.dy) }
+            if b.position.x < r { b.position.x = r; b.velocity.dx = abs(b.velocity.dx); Sonido.play(.pared, volumen: 0.6) }
+            if b.position.x > Self.width - r { b.position.x = Self.width - r; b.velocity.dx = -abs(b.velocity.dx); Sonido.play(.pared, volumen: 0.6) }
+            if b.position.y < r { b.position.y = r; b.velocity.dy = abs(b.velocity.dy); Sonido.play(.pared, volumen: 0.6) }
 
             // Paleta
             let top = Self.paddleY
@@ -271,7 +273,10 @@ final class LadrillosEngine: SoloArcadeEngine {
                 b.velocity = CGVector(dx: sin(angle) * s, dy: -cos(angle) * s)
                 b.position.y = top - r
                 paddleFlash = 1
+                chain = 0
                 Haptics.tap()
+                Sonido.play(.rebote)
+                fx.estallido(en: CGPoint(x: b.position.x, y: top), color: paddleColor, cantidad: 6, velocidad: 110, direccion: -.pi / 2, apertura: .pi * 0.8)
             }
 
             // Ladrillos (uno por sub-paso)
@@ -324,16 +329,17 @@ final class LadrillosEngine: SoloArcadeEngine {
         let brick = bricks[k]
         if brick.alive {
             Haptics.tap()
+            Sonido.play(.impacto, notas: 5, volumen: 0.7)
+            fx.estallido(en: CGPoint(x: brick.rect.midX, y: brick.rect.midY), color: .white, cantidad: 4, velocidad: 90)
             return
         }
         score += brick.points * level
         Haptics.hit()
         let center = CGPoint(x: brick.rect.midX, y: brick.rect.midY)
-        for _ in 0..<8 {
-            let a = CGFloat.random(in: 0...(2 * .pi), using: &rng)
-            let s = CGFloat.random(in: 40...150, using: &rng)
-            particles.append((center, CGVector(dx: cos(a) * s, dy: sin(a) * s), time, brick.color))
-        }
+        Sonido.play(.ficha, notas: min(19, 5 + chain * 2))
+        chain += 1
+        fx.estallido(en: center, color: brick.color, cantidad: 12, velocidad: 190, vida: 0.65, gravedad: 360)
+        if chain.isMultiple(of: 6) { Impacto.golpe(.leve) }
         if Double.random(in: 0...1, using: &rng) < 0.13 {
             let power = LadrillosPower.allCases.randomElement(using: &rng) ?? .wide
             drops.append(LadrillosDrop(position: center, power: power))
@@ -343,6 +349,8 @@ final class LadrillosEngine: SoloArcadeEngine {
             balls = balls.map { var b = $0; b.velocity = .zero; return b }
             banner = ("¡Muro destruido!", time + 1.6)
             Haptics.success()
+            Sonido.play(.nivel)
+            Impacto.golpe(.medio, color: Arcade.green)
         }
     }
 
@@ -363,6 +371,8 @@ final class LadrillosEngine: SoloArcadeEngine {
 
     func apply(_ power: LadrillosPower) {
         Haptics.success()
+        Sonido.play(.poder)
+        fx.estallido(en: CGPoint(x: paddleX, y: Self.paddleY), color: power.color, cantidad: 20, velocidad: 200, direccion: -.pi / 2, apertura: .pi)
         banner = (power.name, time + 1.1)
         score += 25
         switch power {
@@ -386,6 +396,8 @@ final class LadrillosEngine: SoloArcadeEngine {
     private func loseLife() {
         lives -= 1
         Haptics.thud()
+        Sonido.play(lives <= 0 ? .derrota : .choque)
+        Impacto.golpe(.fuerte, color: Arcade.red)
         wideUntil = 0
         slowUntil = 0
         if lives <= 0 {
@@ -428,14 +440,6 @@ final class LadrillosEngine: SoloArcadeEngine {
                     ctx.stroke(crack, with: .color(.black), lineWidth: 3)
                 }
             }
-        }
-
-        // Partículas
-        for p in particles {
-            let age = time - p.born
-            let pos = CGPoint(x: p.position.x + p.velocity.dx * CGFloat(age), y: p.position.y + p.velocity.dy * CGFloat(age) + 200 * CGFloat(age * age))
-            let s: CGFloat = 4
-            ctx.fill(Path(CGRect(x: pos.x - s / 2, y: pos.y - s / 2, width: s, height: s)), with: .color(p.color))
         }
 
         // Poderes
