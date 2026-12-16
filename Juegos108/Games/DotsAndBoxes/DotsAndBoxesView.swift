@@ -116,7 +116,9 @@ struct DotsAndBoxesBoardView: View {
     var body: some View {
         GeometryReader { proxy in
             let n = game.board.n
-            let side = min(proxy.size.width, proxy.size.height)
+            // Margen para que los puntos y líneas del borde no se corten en el Canvas.
+            let margin: CGFloat = 16
+            let side = max(1, min(proxy.size.width, proxy.size.height) - margin * 2)
             let cell = side / CGFloat(n)
             // Copias locales: el Canvas dibuja fuera del seguimiento de Observation.
             let board = game.board
@@ -141,6 +143,7 @@ struct DotsAndBoxesBoardView: View {
                 }
                 // Líneas
                 Canvas { ctx, _ in
+                    ctx.translateBy(x: margin, y: margin)
                     for line in board.lines.indices {
                         let ((r1, c1), (r2, c2)) = board.endpoints(line)
                         var path = Path()
@@ -169,7 +172,8 @@ struct DotsAndBoxesBoardView: View {
                         }
                     }
                 }
-                .frame(width: side, height: side)
+                .frame(width: side + margin * 2, height: side + margin * 2)
+                .offset(x: -margin, y: -margin)
                 .allowsHitTesting(false)
             }
             .frame(width: side, height: side)

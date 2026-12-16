@@ -261,8 +261,8 @@ struct KlondikeTableView: View {
                                 }
                             }
                         }
-                        .keyframeAnimator(initialValue: 0.0, trigger: game.shakeCount) { view, x in
-                            view.offset(x: game.shakeID == item.card.id ? x : 0)
+                        .keyframeAnimator(initialValue: 0.0, trigger: game.shakeCount) { [shakes = game.shakeID == item.card.id] view, x in
+                            view.offset(x: shakes ? x : 0)
                         } keyframes: { _ in
                             KeyframeTrack {
                                 CubicKeyframe(-8, duration: 0.06)

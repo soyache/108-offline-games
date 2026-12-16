@@ -169,7 +169,9 @@ struct TanksView: View {
     }
 
     var body: some View {
-        FoldAwareSplit(secondaryFraction: 0.4) {
+        // 0.56: en vertical (Duo cerrado) los controles necesitan más de la mitad; con menos se
+        // desbordaban y el marcador quedaba debajo del botón de salir.
+        FoldAwareSplit(secondaryFraction: 0.56) {
             TanksBattlefield(game: game)
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .padding(10)

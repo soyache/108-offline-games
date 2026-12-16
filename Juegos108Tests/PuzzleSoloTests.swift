@@ -10,7 +10,8 @@ struct Merge2048Tests {
             [0, 0, 0, 0],
             [2, 4, 8, 16],
         ])
-        #expect(b.slide(.left))
+        let movedleft = b.slide(.left)
+        #expect(movedleft)
         #expect(b.grid[0] == [4, 4, 0, 0])
         #expect(b.grid[1] == [8, 8, 0, 0])
         #expect(b.grid[3] == [2, 4, 8, 16])
@@ -24,9 +25,11 @@ struct Merge2048Tests {
             [0, 0, 0, 0],
             [2, 0, 0, 0],
         ])
-        #expect(b.slide(.right))
+        let movedright = b.slide(.right)
+        #expect(movedright)
         #expect(b.grid[0] == [0, 0, 0, 4])
-        #expect(b.slide(.down))
+        let moveddown = b.slide(.down)
+        #expect(moveddown)
         #expect(b.grid[2] == [0, 0, 0, 4])
         #expect(b.grid[3] == [0, 0, 0, 2])
     }
@@ -39,7 +42,8 @@ struct Merge2048Tests {
             [4, 2, 4, 2],
         ])
         #expect(!b.canMove)
-        #expect(!b.slide(.left))
+        let movedleft = b.slide(.left)
+        #expect(!movedleft)
         #expect(b.score == 0)
     }
 }
@@ -139,7 +143,8 @@ struct KlondikeTests {
         let deck = Array(KlondikeCard.fullDeck().reversed())
         var b = KlondikeBoard(drawCount: 1, deck: deck)
         #expect(b.tableau[0].last?.rank == 1)
-        #expect(b.autoMove(.tableau(0, 0)))
+        let movedAce = b.autoMove(.tableau(0, 0))
+        #expect(movedAce)
         #expect(b.foundations.contains { $0.count == 1 })
         #expect(b.tableau[0].isEmpty)
         #expect(b.score == 10)
