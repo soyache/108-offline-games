@@ -133,20 +133,20 @@ struct ReversiBoardView: View {
             let cell = side / 8
             let showHints = !game.isOver && !game.currentIsBot
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Color(hex: 0x1E8A4C), Color(hex: 0x146B39)], startPoint: .top, endPoint: .bottom)
+                Arcade.darkGreen
                 gridLines(side: side, cell: cell)
                 // Puntos guía clásicos
                 ForEach([2, 6], id: \.self) { r in
                     ForEach([2, 6], id: \.self) { c in
-                        Circle().fill(.black.opacity(0.45))
-                            .frame(width: cell * 0.12, height: cell * 0.12)
+                        Rectangle().fill(.black)
+                            .frame(width: 9, height: 9)
                             .position(x: cell * CGFloat(c), y: cell * CGFloat(r))
                     }
                 }
                 if showHints {
                     ForEach(game.legal, id: \.self) { index in
                         Circle()
-                            .strokeBorder(game.session.players[game.current].color.opacity(0.7), lineWidth: 2)
+                            .strokeBorder(game.session.players[game.current].color, lineWidth: 3)
                             .frame(width: cell * 0.36, height: cell * 0.36)
                             .position(x: cell * (CGFloat(index % 8) + 0.5), y: cell * (CGFloat(index / 8) + 0.5))
                     }
@@ -156,22 +156,24 @@ struct ReversiBoardView: View {
                         ReversiDisc(color: game.session.players[owner].color, isLast: game.lastMove == index)
                             .frame(width: cell * 0.82, height: cell * 0.82)
                             .position(x: cell * (CGFloat(index % 8) + 0.5), y: cell * (CGFloat(index / 8) + 0.5))
-                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                            .transition(.identity)
                     }
                 }
             }
             .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipped()
+            .animation(.easeOut(duration: 0.15), value: game.board)
+            .pixelated(3)
+            .frame(width: side, height: side)
+            .allowsHitTesting(false)
             .padding(6)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0x3A2214)))
-            .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+            .background(Arcade.green)
             .contentShape(Rectangle())
             .onTapGesture { location in
                 let col = Int((location.x - 6) / cell), row = Int((location.y - 6) / cell)
                 guard (0..<8).contains(col), (0..<8).contains(row) else { return }
                 game.tap(row * 8 + col)
             }
-            .animation(.spring(duration: 0.35), value: game.board)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)
@@ -186,7 +188,7 @@ struct ReversiBoardView: View {
                 path.move(to: CGPoint(x: v, y: 0)); path.addLine(to: CGPoint(x: v, y: size.height))
                 path.move(to: CGPoint(x: 0, y: v)); path.addLine(to: CGPoint(x: size.width, y: v))
             }
-            ctx.stroke(path, with: .color(.black.opacity(0.35)), lineWidth: 1.2)
+            ctx.stroke(path, with: .color(.black), lineWidth: 3)
         }
         .frame(width: side, height: side)
     }
@@ -200,17 +202,7 @@ struct ReversiDisc: View {
     @State private var flip: CGFloat = 1
 
     var body: some View {
-        ZStack {
-            Circle().fill(.black.opacity(0.35)).offset(y: 2)
-            Circle().fill(shown ?? color)
-            Circle().fill(
-                RadialGradient(colors: [.white.opacity(0.4), .clear], center: UnitPoint(x: 0.35, y: 0.3),
-                               startRadius: 0, endRadius: 30)
-            )
-            if isLast {
-                Circle().fill(.white.opacity(0.85)).frame(width: 6, height: 6)
-            }
-        }
+        ArcadeDisc(color: shown ?? color, highlighted: isLast)
         .scaleEffect(x: flip, y: 1)
         .onAppear { shown = color }
         .onChange(of: color) { _, newColor in

@@ -16,24 +16,24 @@ extension PuzzleLevel {
 /// Dibujos de las cartas: SF Symbol + color.
 enum MemoryMatchFaces {
     static let all: [(symbol: String, color: Color)] = [
-        ("star.fill", Color(hex: 0xFFC733)),
-        ("heart.fill", Color(hex: 0xFF5D73)),
-        ("bolt.fill", Color(hex: 0xFFE14D)),
-        ("leaf.fill", Color(hex: 0x3DDC97)),
-        ("moon.fill", Color(hex: 0xB07CFF)),
-        ("flame.fill", Color(hex: 0xFF8A3D)),
-        ("drop.fill", Color(hex: 0x52C7FF)),
-        ("crown.fill", Color(hex: 0xFFB000)),
-        ("gamecontroller.fill", Color(hex: 0x7A8CFF)),
-        ("pawprint.fill", Color(hex: 0xE0A070)),
-        ("music.note", Color(hex: 0xFF7AD9)),
-        ("airplane", Color(hex: 0x4DE3E3)),
-        ("snowflake", Color(hex: 0xBFE9FF)),
-        ("sun.max.fill", Color(hex: 0xFFD84D)),
-        ("fish.fill", Color(hex: 0x5AB0FF)),
-        ("tortoise.fill", Color(hex: 0x7CE0B8)),
-        ("cloud.rain.fill", Color(hex: 0x9AA8FF)),
-        ("balloon.fill", Color(hex: 0xFF6B7A)),
+        ("star.fill", Arcade.yellow),
+        ("heart.fill", Arcade.red),
+        ("bolt.fill", Arcade.yellow),
+        ("leaf.fill", Arcade.green),
+        ("moon.fill", Arcade.magenta),
+        ("flame.fill", Arcade.orange),
+        ("drop.fill", Arcade.cyan),
+        ("crown.fill", Arcade.orange),
+        ("gamecontroller.fill", Arcade.blue),
+        ("pawprint.fill", Arcade.orange),
+        ("music.note", Arcade.magenta),
+        ("airplane", Arcade.cyan),
+        ("snowflake", Arcade.cyan),
+        ("sun.max.fill", Arcade.yellow),
+        ("fish.fill", Arcade.cyan),
+        ("tortoise.fill", Arcade.green),
+        ("cloud.rain.fill", Arcade.gray),
+        ("balloon.fill", Arcade.red),
     ]
 }
 
@@ -117,7 +117,7 @@ struct MemoryMatchView: View {
     var body: some View {
         if game.level == nil {
             PuzzleLevelPicker(definition: session.definition, details: { "\($0.memoryPairs) parejas" }) { level in
-                withAnimation(.spring(duration: 0.35)) { game.choose(level) }
+                withAnimation(.linear(duration: 0.14)) { game.choose(level) }
             }
         } else {
             FoldAwareSplit {
@@ -169,13 +169,13 @@ struct MemoryMatchGrid: View {
                         .onTapGesture { game.tap(i) }
                 }
                 if game.isOver {
-                    PuzzleBanner(text: "¡Memoria perfecta!", symbol: "brain.head.profile", tint: Color(hex: 0xFF7AD9))
+                    PuzzleBanner(text: "¡Memoria perfecta!", symbol: "star.fill", tint: Arcade.magenta)
                         .frame(width: totalW, height: totalH)
                 }
             }
             .frame(width: totalW, height: totalH, alignment: .topLeading)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.spring(duration: 0.35), value: game.isOver)
+            .animation(.linear(duration: 0.14), value: game.isOver)
         }
     }
 }
@@ -187,33 +187,31 @@ struct MemoryMatchCardView: View {
 
     var body: some View {
         let face = MemoryMatchFaces.all[card.face % MemoryMatchFaces.all.count]
-        let radius = width * 0.16
         ZStack {
             // Frente
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Color.white.opacity(card.isMatched ? 0.1 : 0.16))
+            Rectangle()
+                .fill(.black)
                 .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(face.color.opacity(card.isMatched ? 0.9 : 0.5), lineWidth: 2)
+                    Rectangle()
+                        .strokeBorder(card.isMatched ? face.color : .white, lineWidth: 4)
                 )
                 .overlay(
-                    Image(systemName: face.symbol)
+                    ArcadeSymbol(systemName: face.symbol)
                         .font(.system(size: width * 0.46, weight: .bold))
                         .foregroundStyle(face.color)
-                        .shadow(color: face.color.opacity(0.7), radius: card.isMatched ? 10 : 0)
                 )
                 .opacity(card.isFaceUp ? 1 : 0)
             // Reverso
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xFF7AD9), Color(hex: 0x7A3DFF)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Rectangle()
+                .fill(Arcade.darkBlue)
                 .overlay(
-                    Image(systemName: "questionmark")
-                        .font(.system(size: width * 0.36, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.55))
+                    ArcadeSymbol(systemName: "questionmark")
+                        .font(Arcade.font(width * 0.36))
+                        .foregroundStyle(Arcade.yellow)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(.white.opacity(0.3), lineWidth: 1)
+                    Rectangle()
+                        .strokeBorder(Arcade.cyan, lineWidth: 4)
                 )
                 .opacity(card.isFaceUp ? 0 : 1)
         }
@@ -221,8 +219,8 @@ struct MemoryMatchCardView: View {
         // Contra-giro del contenido para que el frente no se vea al revés.
         .scaleEffect(x: card.isFaceUp ? -1 : 1)
         .scaleEffect(celebrate ? 1.06 : 1)
-        .animation(.spring(duration: 0.4), value: card.isFaceUp)
-        .animation(.spring(duration: 0.3, bounce: 0.5), value: celebrate)
+        .animation(.linear(duration: 0.14), value: card.isFaceUp)
+        .animation(.linear(duration: 0.14), value: celebrate)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.isFaceUp || card.isMatched ? "Carta \(face.symbol)" : "Carta tapada")

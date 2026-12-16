@@ -47,7 +47,10 @@ protocol SoloArcadeEngine: AnyObject {
     /// Dedo sobre la cancha en X, de 0 (izquierda) a 1 (derecha).
     func fieldAim(x: CGFloat, touching: Bool)
     /// Dibuja en coordenadas lógicas (0…fieldSize).
+    /// Va pixelado: aquí solo figuras, nada de texto.
     func draw(_ ctx: GraphicsContext)
+    /// Letreros y puntos flotantes, en las mismas coordenadas, nítidos por encima de la cancha.
+    func drawText(_ ctx: GraphicsContext)
 }
 
 extension SoloArcadeEngine {
@@ -56,6 +59,7 @@ extension SoloArcadeEngine {
     func fieldTap() {}
     func fieldSwipe(_ direction: SoloArcadeButton) {}
     func fieldAim(x: CGFloat, touching: Bool) {}
+    func drawText(_ ctx: GraphicsContext) {}
 }
 
 /// Generador pseudoaleatorio con semilla (SplitMix64) para que las pruebas sean reproducibles.
@@ -89,30 +93,14 @@ enum SoloArcadeFit {
 enum SoloArcadeDraw {
     /// Rótulo grande centrado ("¡Nivel 2!", "Pausa"…).
     static func banner(_ ctx: GraphicsContext, at center: CGPoint, title: String, subtitle: String? = nil, size: CGFloat, color: Color = .white) {
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: color.opacity(0.7), radius: size * 0.35))
-            layer.draw(
-                Text(title)
-                    .font(.system(size: size, weight: .heavy, design: .rounded))
-                    .foregroundStyle(color),
-                at: center
-            )
-        }
+        let text = ctx.resolve(Text(title).font(Arcade.font(size)).foregroundStyle(color))
+        let box = text.measure(in: CGSize(width: 2000, height: 200))
+        let frame = CGRect(x: center.x - box.width / 2 - 14, y: center.y - box.height / 2 - 10, width: box.width + 28, height: box.height + 20)
+        ctx.fill(Path(frame), with: .color(.black))
+        ctx.stroke(Path(frame), with: .color(color), lineWidth: 3)
+        ctx.draw(text, at: center)
         if let subtitle {
-            ctx.draw(
-                Text(subtitle)
-                    .font(.system(size: size * 0.45, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.8)),
-                at: CGPoint(x: center.x, y: center.y + size * 0.95)
-            )
-        }
-    }
-
-    /// Relleno con brillo alrededor.
-    static func glow(_ ctx: GraphicsContext, _ path: Path, color: Color, radius: CGFloat, fill: GraphicsContext.Shading? = nil) {
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: color, radius: radius))
-            layer.fill(path, with: fill ?? .color(color))
+            ctx.arcadeText(subtitle, size: size * 0.45, at: CGPoint(x: center.x, y: frame.maxY + size * 0.6))
         }
     }
 
@@ -137,13 +125,12 @@ enum SoloArcadeDraw {
             let x = CGFloat.random(in: 0...size.width, using: &rng)
             let baseY = Double.random(in: 0...Double(size.height), using: &rng)
             let depth = Double.random(in: 0.3...1, using: &rng)
-            let twinkle = 0.55 + 0.45 * sin(time * (1 + depth * 2) + baseY)
-            var y = baseY + time * speed * depth
-            y = y.truncatingRemainder(dividingBy: Double(size.height))
-            let r = CGFloat(0.6 + depth * 1.2)
+            let on = (time * (0.5 + depth) + baseY).truncatingRemainder(dividingBy: 3) > 0.4
+            guard on else { continue }
+            let y = (baseY + time * speed * depth).truncatingRemainder(dividingBy: Double(size.height))
             ctx.fill(
-                Path(ellipseIn: CGRect(x: x - r, y: CGFloat(y) - r, width: r * 2, height: r * 2)),
-                with: .color(.white.opacity(0.25 + 0.55 * depth * twinkle))
+                Path(CGRect(x: x, y: CGFloat(y), width: 3, height: 3)),
+                with: .color(depth > 0.75 ? .white : depth > 0.5 ? Arcade.cyan : Arcade.darkGray)
             )
         }
     }

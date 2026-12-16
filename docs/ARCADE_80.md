@@ -87,3 +87,16 @@ xcrun simctl launch <dispositivo> com.soyache.juegos108 -demo 1 -jugar pong
 
 `Juegos108/Recursos/Arcade108.ttf` es propia. Para agregar o corregir una letra, edita la cuadrícula de 5 x 7 en
 `herramientas/generar_letra_arcade.py` y ejecútalo.
+
+## Juegos que usan `SoloArcadeKit`
+
+- El motor dibuja en dos pasadas: `draw(_:)` solo figuras (sale pixelado) y `drawText(_:)` para
+  letreros, puntos flotantes y `SoloArcadeDraw.banner` (sale nítido). Ambos usan las mismas coordenadas.
+- `SoloArcadeScreen(session:engine:frameColor:)` recibe un solo color para el marco.
+- Líneas de menos de 3 pt desaparecen a ratos al pixelar: usa puntos de 4 × 4 para las rejillas.
+
+## Columnas angostas (iPhone Duo cerrado)
+
+Con el teléfono cerrado el marcador mide unos 170 pt de ancho. `DuelHUD` y `PuzzleHUD` ya se acomodan solos.
+Si haces un marcador propio, usa `ViewThatFits(in: .horizontal)` con una versión en renglón
+(`.frame(idealWidth: 260, maxWidth: .infinity)`) y otra en columna.

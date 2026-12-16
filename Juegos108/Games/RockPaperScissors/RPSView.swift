@@ -55,19 +55,19 @@ final class RPSGame {
         guard let a = picks[0], let b = picks[1] else { return }
         Task {
             for step in 0..<3 {
-                withAnimation(.spring(duration: 0.25)) { phase = .countdown(step) }
+                withAnimation(.linear(duration: 0.14)) { phase = .countdown(step) }
                 Haptics.selection()
                 try? await Task.sleep(for: .milliseconds(420))
             }
             let w = match.play(a, b)
-            withAnimation(.spring(duration: 0.4)) { phase = .reveal(winner: w) }
+            withAnimation(.linear(duration: 0.14)) { phase = .reveal(winner: w) }
             if w == nil { Haptics.selection() } else { Haptics.thud() }
             try? await Task.sleep(for: .milliseconds(1700))
             if let final = match.winner {
                 phase = .over
                 session.finish(winner: final, scores: match.wins)
             } else {
-                withAnimation(.spring(duration: 0.3)) {
+                withAnimation(.linear(duration: 0.14)) {
                     picks = [nil, nil]
                     phase = .choosing
                 }
@@ -107,28 +107,7 @@ private struct RPSPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                PlayerAvatar(player: me, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(me.name)
-                        .font(.system(.headline, design: .rounded).weight(.heavy))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text("Serie: \(game.session.seriesWins[player])")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                Spacer()
-                HStack(spacing: 6) {
-                    ForEach(0..<game.match.target, id: \.self) { k in
-                        Circle()
-                            .fill(k < game.match.wins[player] ? me.color : .white.opacity(0.12))
-                            .frame(width: 14, height: 14)
-                            .overlay(Circle().strokeBorder(.white.opacity(0.25)))
-                    }
-                }
-                .animation(.spring(duration: 0.3), value: game.match.wins[player])
-            }
+            header
 
             Group {
                 if game.phase == .choosing {
@@ -147,44 +126,80 @@ private struct RPSPanel: View {
         }
         .padding(14)
         .frame(maxWidth: 520, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(me.color.opacity(game.phase == .choosing && game.picks[player] == nil ? 0.16 : 0.07))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(me.color.opacity(0.5), lineWidth: 1.5)
-        )
+        .arcadeFrame(game.phase == .choosing && game.picks[player] == nil ? me.color : Arcade.darkGray, lineWidth: 4)
         .frame(maxWidth: .infinity)
     }
 
+    /// En un renglón; en paneles angostos (iPhone Duo cerrado), en dos.
+    private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                identity
+                Spacer()
+                wins
+            }
+            .frame(idealWidth: 260, maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { identity }
+                wins
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var identity: some View {
+        PlayerAvatar(player: me, size: 36)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(me.name)
+                .font(Arcade.font(17))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text("Serie: \(game.session.seriesWins[player])")
+                .font(Arcade.font(10))
+                .foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    private var wins: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<game.match.target, id: \.self) { k in
+                Rectangle()
+                    .fill(k < game.match.wins[player] ? me.color : .black)
+                    .frame(width: 15, height: 15)
+                    .overlay(Rectangle().strokeBorder(.white, lineWidth: 3))
+            }
+        }
+        .animation(.linear(duration: 0.14), value: game.match.wins[player])
+    }
+
     private var buttons: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             ForEach(RPSHand.allCases, id: \.self) { hand in
                 Button {
                     game.pick(hand, for: player)
                 } label: {
                     VStack(spacing: 4) {
-                        Text(hand.emoji).font(.system(size: 40))
+                        PixelSprite(rows: hand.sprite).frame(maxWidth: 64, maxHeight: 64)
                         Text(hand.title)
-                            .font(.system(.caption, design: .rounded).weight(.bold))
+                            .font(Arcade.font(10))
                             .foregroundStyle(.white.opacity(0.85))
                     }
                     .frame(maxWidth: .infinity, maxHeight: 110)
                     .padding(.vertical, 8)
-                    .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.2)))
+                    .padding(.horizontal, 6)
+                    .arcadeFrame(.white)
                 }
                 .buttonStyle(CardPressStyle())
                 .accessibilityLabel(hand.title)
             }
         }
-        .transition(.scale(scale: 0.9).combined(with: .opacity))
+        .transition(.identity)
     }
 
     private func status(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.system(.headline, design: .rounded).weight(.bold))
+        ArcadeLabel(text, systemImage: symbol)
+            .font(Arcade.font(17))
             .foregroundStyle(.white.opacity(0.85))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -210,8 +225,8 @@ private struct RPSScene: View {
                 ? min(proxy.size.height * 0.7, proxy.size.width * 0.3)
                 : min(proxy.size.width * 0.7, proxy.size.height * 0.3)
             ZStack {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.white.opacity(0.04))
+                Rectangle()
+                    .fill(.black)
                     .padding(6)
                 content(handSize: handSize, wide: wide)
             }
@@ -234,13 +249,12 @@ private struct RPSScene: View {
             Text("VS")
                 .font(Theme.titleFont(max(24, handSize * 0.6)))
                 .foregroundStyle(Theme.accent)
-                .shadow(color: Theme.accent.opacity(0.6), radius: 12)
         case .countdown(let step):
             Text(["Piedra…", "Papel…", "¡Tijera!"][step])
                 .font(Theme.titleFont(max(22, min(44, handSize * 0.4))))
                 .foregroundStyle(.white)
                 .id(step)
-                .transition(.scale.combined(with: .opacity))
+                .transition(.identity)
         case .reveal, .over:
             if let hands = game.lastRound {
                 let layout = wide
@@ -252,7 +266,7 @@ private struct RPSScene: View {
                     hand(hands[1], player: 1, size: handSize)
                         .rotationEffect(.degrees(wide ? 180 : 0))
                 }
-                .transition(.scale(scale: 0.5).combined(with: .opacity))
+                .transition(.identity)
             }
         }
     }
@@ -261,14 +275,11 @@ private struct RPSScene: View {
         let color = game.session.players[player].color
         let won = roundWinner == player
         let lost = roundWinner == 1 - player
-        return Text(h.emoji)
-            .font(.system(size: size * 0.62))
+        return PixelSprite(rows: h.sprite)
+            .padding(size * 0.12)
             .frame(width: size, height: size)
-            .background(Circle().fill(color.opacity(won ? 0.45 : 0.18)))
-            .overlay(Circle().strokeBorder(color, lineWidth: won ? 4 : 1.5))
-            .shadow(color: won ? color : .clear, radius: 16)
-            .scaleEffect(won ? 1.1 : (lost ? 0.85 : 1))
-            .opacity(lost ? 0.6 : 1)
+            .arcadeFrame(won ? Arcade.yellow : color, lineWidth: won ? 6 : 3)
+            .opacity(lost ? 0.45 : 1)
             .accessibilityLabel("\(game.session.players[player].name): \(h.title)")
     }
 }

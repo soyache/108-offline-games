@@ -129,16 +129,16 @@ struct DotsAndBoxesBoardView: View {
                 ForEach(0..<(n * n), id: \.self) { box in
                     if let owner = game.board.boxes[box] {
                         let player = game.session.players[owner]
-                        RoundedRectangle(cornerRadius: cell * 0.12, style: .continuous)
-                            .fill(player.color.opacity(0.35))
+                        Rectangle()
+                            .fill(player.color.opacity(0.4))
                             .overlay(
                                 Text(String(player.name.prefix(1)).uppercased())
                                     .font(Theme.titleFont(cell * 0.4))
-                                    .foregroundStyle(player.color)
+                                    .foregroundStyle(.white)
                             )
                             .frame(width: cell * 0.84, height: cell * 0.84)
                             .position(x: cell * (CGFloat(box % n) + 0.5), y: cell * (CGFloat(box / n) + 0.5))
-                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                            .transition(.identity)
                     }
                 }
                 // Líneas
@@ -151,27 +151,29 @@ struct DotsAndBoxesBoardView: View {
                         path.addLine(to: CGPoint(x: CGFloat(c2) * cell, y: CGFloat(r2) * cell))
                         if let owner = board.lines[line] {
                             let color = colors[owner]
-                            let width = max(4, cell * 0.09)
+                            let width = max(6, cell * 0.1)
                             if line == lastLine {
-                                ctx.stroke(path, with: .color(color.opacity(0.45)),
-                                           style: StrokeStyle(lineWidth: width * 2.4, lineCap: .round))
+                                ctx.stroke(path, with: .color(.white),
+                                           style: StrokeStyle(lineWidth: width * 1.9, lineCap: .square))
                             }
-                            ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                            ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .square))
                         } else {
-                            ctx.stroke(path, with: .color(.white.opacity(0.08)),
-                                       style: StrokeStyle(lineWidth: max(2, cell * 0.03), lineCap: .round, dash: [3, 6]))
+                            ctx.stroke(path, with: .color(Arcade.darkGray),
+                                       style: StrokeStyle(lineWidth: 3, dash: [6, 6]))
                         }
                     }
                     // Puntos
-                    let r = max(4, cell * 0.07)
+                    let r = max(6, cell * 0.08)
                     for row in 0...n {
                         for col in 0...n {
                             let p = CGPoint(x: CGFloat(col) * cell, y: CGFloat(row) * cell)
-                            ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                            ctx.fill(Path(CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
                                      with: .color(.white))
                         }
                     }
                 }
+                .frame(width: side + margin * 2, height: side + margin * 2)
+                .pixelated(3)
                 .frame(width: side + margin * 2, height: side + margin * 2)
                 .offset(x: -margin, y: -margin)
                 .allowsHitTesting(false)
@@ -180,10 +182,9 @@ struct DotsAndBoxesBoardView: View {
             .contentShape(Rectangle().inset(by: -cell * 0.3))
             .onTapGesture { location in
                 if let line = nearestFreeLine(to: location, cell: cell) {
-                    withAnimation(.spring(duration: 0.3)) { game.tap(line: line) }
+                    game.tap(line: line)
                 }
             }
-            .animation(.spring(duration: 0.3), value: game.board)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)

@@ -167,13 +167,13 @@ struct BattleshipView: View {
 
             if let p = game.curtainFor {
                 BattleshipCurtain(player: session.players[p], placing: game.phase != .battle) {
-                    withAnimation(.spring(duration: 0.35)) { game.liftCurtain() }
+                    withAnimation(.linear(duration: 0.14)) { game.liftCurtain() }
                 }
                 .transition(.opacity)
                 .zIndex(5)
             }
         }
-        .animation(.spring(duration: 0.35), value: game.curtainFor)
+        .animation(.linear(duration: 0.14), value: game.curtainFor)
         .onAppear { game.start() }
     }
 
@@ -213,18 +213,18 @@ struct BattleshipPlacementView: View {
                 color: game.session.players[player].color,
                 revealShips: true
             )
-            .animation(.spring(duration: 0.35), value: game.grids[player])
+            .animation(.linear(duration: 0.14), value: game.grids[player])
             HStack(spacing: 10) {
                 Button {
-                    withAnimation(.spring(duration: 0.35)) { game.shuffle() }
+                    withAnimation(.linear(duration: 0.14)) { game.shuffle() }
                 } label: {
-                    Label("Reacomodar", systemImage: "shuffle")
+                    ArcadeLabel("Reacomodar", systemImage: "shuffle")
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 Button {
-                    withAnimation(.spring(duration: 0.35)) { game.confirmPlacement() }
+                    withAnimation(.linear(duration: 0.14)) { game.confirmPlacement() }
                 } label: {
-                    Label("¡Listo!", systemImage: "checkmark")
+                    ArcadeLabel("¡Listo!", systemImage: "checkmark")
                 }
                 .buttonStyle(PrimaryButtonStyle(color: game.session.players[player].color))
             }
@@ -272,7 +272,7 @@ struct BattleshipBattleView: View {
     private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 6) {
             Text(title)
-                .font(.system(.subheadline, design: .rounded).weight(.heavy))
+                .font(Arcade.font(13))
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
             content()
@@ -298,11 +298,11 @@ struct BattleshipSeaView: View {
                 draw(&ctx, cell: cell)
             }
             .frame(width: side, height: side)
-            .background(
-                LinearGradient(colors: [Color(hex: 0x0F5E9C), Color(hex: 0x0A3D6B)], startPoint: .top, endPoint: .bottom)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.2)))
+            .pixelated(3)
+            .frame(width: side, height: side)
+            .allowsHitTesting(false)
+            .background(Arcade.darkBlue)
+            .overlay(Rectangle().strokeBorder(Arcade.cyan, lineWidth: 3))
             .overlay {
                 if let lastShot {
                     BattleshipSplash(isHit: grid.shipIndex(at: lastShot) != nil)
@@ -319,7 +319,6 @@ struct BattleshipSeaView: View {
                 guard (0..<n).contains(c), (0..<n).contains(r) else { return }
                 onTap(r * n + c)
             }
-            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
@@ -336,7 +335,7 @@ struct BattleshipSeaView: View {
             lines.move(to: CGPoint(x: v, y: 0)); lines.addLine(to: CGPoint(x: v, y: cell * CGFloat(n)))
             lines.move(to: CGPoint(x: 0, y: v)); lines.addLine(to: CGPoint(x: cell * CGFloat(n), y: v))
         }
-        ctx.stroke(lines, with: .color(.white.opacity(0.12)), lineWidth: 1)
+        ctx.stroke(lines, with: .color(Arcade.blue), lineWidth: 3)
 
         // Barcos: siempre los hundidos; todos si se revelan.
         for i in grid.ships.indices where revealShips || grid.isSunk(i) {
@@ -346,10 +345,10 @@ struct BattleshipSeaView: View {
                 x: CGFloat(first % n) * cell, y: CGFloat(first / n) * cell,
                 width: CGFloat(last % n - first % n + 1) * cell, height: CGFloat(last / n - first / n + 1) * cell
             ).insetBy(dx: cell * 0.12, dy: cell * 0.12)
-            let hull = Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2)
+            let hull = Path(rect)
             let sunk = grid.isSunk(i)
-            ctx.fill(hull, with: .color(sunk ? Color(hex: 0x3A3F4B) : Color(hex: 0xB7C3D0)))
-            ctx.stroke(hull, with: .color(sunk ? .black.opacity(0.4) : color), lineWidth: 2)
+            ctx.fill(hull, with: .color(sunk ? Arcade.darkRed : .white))
+            ctx.stroke(hull, with: .color(sunk ? Arcade.red : color), lineWidth: 3)
         }
 
         // Disparos
@@ -357,17 +356,17 @@ struct BattleshipSeaView: View {
             let center = CGPoint(x: (CGFloat(shot % n) + 0.5) * cell, y: (CGFloat(shot / n) + 0.5) * cell)
             if grid.shipIndex(at: shot) != nil {
                 let r = cell * 0.3
-                let flame = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-                ctx.fill(flame, with: .color(Color(hex: 0xFF4D3D)))
+                let flame = Path(CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+                ctx.fill(flame, with: .color(Arcade.red))
                 var x = Path()
                 let k = cell * 0.18
                 x.move(to: CGPoint(x: center.x - k, y: center.y - k)); x.addLine(to: CGPoint(x: center.x + k, y: center.y + k))
                 x.move(to: CGPoint(x: center.x + k, y: center.y - k)); x.addLine(to: CGPoint(x: center.x - k, y: center.y + k))
-                ctx.stroke(x, with: .color(.white), style: StrokeStyle(lineWidth: max(1.5, cell * 0.07), lineCap: .round))
+                ctx.stroke(x, with: .color(.white), style: StrokeStyle(lineWidth: max(3, cell * 0.1), lineCap: .square))
             } else {
-                let r = cell * 0.12
-                ctx.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
-                         with: .color(.white.opacity(0.75)))
+                let r = max(3, cell * 0.13)
+                ctx.fill(Path(CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                         with: .color(Arcade.cyan))
             }
         }
     }
@@ -379,8 +378,8 @@ struct BattleshipSplash: View {
     @State private var grow = false
 
     var body: some View {
-        Circle()
-            .strokeBorder(isHit ? Color(hex: 0xFFB13D) : .white, lineWidth: 3)
+        Rectangle()
+            .strokeBorder(isHit ? Arcade.yellow : .white, lineWidth: 4)
             .scaleEffect(grow ? 1 : 0.2)
             .opacity(grow ? 0 : 1)
             .onAppear {
@@ -397,18 +396,18 @@ struct BattleshipCurtain: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x0A3D6B), Color(hex: 0x06192E)], startPoint: .top, endPoint: .bottom)
+            Color.black
                 .ignoresSafeArea()
             VStack(spacing: 18) {
                 PlayerAvatar(player: player, size: 84)
                 Text("Pasa el teléfono a")
-                    .font(.headline)
+                    .font(Arcade.font(17))
                     .foregroundStyle(Theme.secondaryText)
                 Text(player.name)
                     .font(Theme.titleFont(36))
                     .foregroundStyle(player.color)
                 Text(placing ? "Acomoda tu flota sin que el otro mire." : "Es tu turno de disparar.")
-                    .font(.subheadline.weight(.semibold))
+                    .font(Arcade.font(13))
                     .foregroundStyle(.white.opacity(0.8))
                     .multilineTextAlignment(.center)
                 Button("Soy \(player.name): mostrar", action: onReveal)

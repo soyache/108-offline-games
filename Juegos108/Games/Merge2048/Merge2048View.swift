@@ -90,7 +90,7 @@ struct Merge2048View: View {
                 message: game.isOver ? "Ya no hay movimientos" : "Desliza para juntar fichas iguales"
             ) {
                 PuzzleActionButton(title: "Deshacer (\(game.undosLeft))", symbol: "arrow.uturn.backward", isEnabled: game.canUndo) {
-                    withAnimation(.spring(duration: 0.25)) { game.undo() }
+                    withAnimation(.linear(duration: 0.14)) { game.undo() }
                 }
                 PuzzleActionButton(title: "Terminar", symbol: "flag.checkered", isEnabled: !game.isOver) {
                     game.finishNow()
@@ -109,15 +109,12 @@ struct Merge2048BoardView: View {
             let gap = side * 0.03
             let cell = (side - gap * 5) / 4
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: side * 0.05, style: .continuous)
-                    .fill(Color.white.opacity(0.08))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: side * 0.05, style: .continuous)
-                            .strokeBorder(.white.opacity(0.12))
-                    )
+                Rectangle()
+                    .fill(.black)
+                    .overlay(Rectangle().strokeBorder(Arcade.orange, lineWidth: 4))
                 ForEach(0..<16, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: cell * 0.16, style: .continuous)
-                        .fill(Color.white.opacity(0.06))
+                    Rectangle()
+                        .strokeBorder(Arcade.darkGray, lineWidth: 2)
                         .frame(width: cell, height: cell)
                         .offset(x: gap + CGFloat(i % 4) * (cell + gap), y: gap + CGFloat(i / 4) * (cell + gap))
                 }
@@ -133,8 +130,8 @@ struct Merge2048BoardView: View {
                 }
             }
             .frame(width: side, height: side)
-            .animation(.spring(duration: 0.18), value: game.board.tiles)
-            .animation(.spring(duration: 0.3), value: game.showWinBanner)
+            .animation(.linear(duration: 0.14), value: game.board.tiles)
+            .animation(.linear(duration: 0.14), value: game.showWinBanner)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 18)
@@ -166,30 +163,23 @@ struct Merge2048TileView: View {
     @State private var pop = false
 
     var body: some View {
-        let colors = Self.colors(for: tile.value)
+        let color = Self.color(for: tile.value)
         Text("\(tile.value)")
-            .font(.system(size: size * Self.fontScale(tile.value), weight: .heavy, design: .rounded))
-            .foregroundStyle(tile.value <= 4 ? Color(hex: 0x2B2350) : .white)
+            .font(Arcade.font(size * Self.fontScale(tile.value)))
+            .foregroundStyle(Self.darkText.contains(tile.value) ? .black : .white)
             .minimumScaleFactor(0.5)
             .frame(width: size, height: size)
-            .background(
-                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
-                    .strokeBorder(.white.opacity(0.25), lineWidth: 1)
-            )
-            .shadow(color: colors[0].opacity(tile.value >= 128 ? 0.7 : 0.25), radius: tile.value >= 128 ? 12 : 4)
+            .background(color)
+            .overlay(Rectangle().strokeBorder(.white.opacity(0.7), lineWidth: 3))
             .scaleEffect(appeared ? (pop ? 1.12 : 1) : 0.2)
             .onAppear {
-                withAnimation(.spring(duration: 0.25).delay(tile.isNew ? 0.08 : 0)) { appeared = true }
+                withAnimation(.linear(duration: 0.14).delay(tile.isNew ? 0.08 : 0)) { appeared = true }
             }
             .onChange(of: tile.value) {
-                withAnimation(.spring(duration: 0.12)) { pop = true }
+                withAnimation(.linear(duration: 0.14)) { pop = true }
                 Task {
                     try? await Task.sleep(for: .milliseconds(120))
-                    withAnimation(.spring(duration: 0.2)) { pop = false }
+                    withAnimation(.linear(duration: 0.14)) { pop = false }
                 }
             }
     }
@@ -202,20 +192,22 @@ struct Merge2048TileView: View {
         }
     }
 
-    static func colors(for value: Int) -> [Color] {
+    static let darkText: Set<Int> = [2, 4, 8, 64, 256, 2048]
+
+    static func color(for value: Int) -> Color {
         switch value {
-        case 2: [Color(hex: 0xF4F1FF), Color(hex: 0xDCD6F7)]
-        case 4: [Color(hex: 0xFFF0C8), Color(hex: 0xFFE19A)]
-        case 8: [Color(hex: 0xFFB45E), Color(hex: 0xFF8A3D)]
-        case 16: [Color(hex: 0xFF8A5B), Color(hex: 0xFF5F3D)]
-        case 32: [Color(hex: 0xFF6B7A), Color(hex: 0xF0435A)]
-        case 64: [Color(hex: 0xF0435A), Color(hex: 0xC92A4B)]
-        case 128: [Color(hex: 0x7CE0B8), Color(hex: 0x2DBE8C)]
-        case 256: [Color(hex: 0x52C7FF), Color(hex: 0x2A8DFF)]
-        case 512: [Color(hex: 0x7A8CFF), Color(hex: 0x5A4BFF)]
-        case 1024: [Color(hex: 0xB07CFF), Color(hex: 0x8A3DFF)]
-        case 2048: [Color(hex: 0xFFD84D), Color(hex: 0xFFB000)]
-        default: [Color(hex: 0x2B2B3F), Color(hex: 0x111122)]
+        case 2: .white
+        case 4: Arcade.cyan
+        case 8: Arcade.yellow
+        case 16: Arcade.blue
+        case 32: Arcade.red
+        case 64: Arcade.orange
+        case 128: Arcade.darkGreen
+        case 256: Arcade.green
+        case 512: Arcade.darkRed
+        case 1024: Arcade.darkBlue
+        case 2048: Arcade.magenta
+        default: .black
         }
     }
 }

@@ -21,15 +21,15 @@ struct SerpienteView: View {
 
     init(session: GameSession) {
         self.session = session
-        _engine = State(initialValue: SerpienteEngine(color: session.players.first?.color ?? Color(hex: 0x3DDC84)))
+        _engine = State(initialValue: SerpienteEngine(color: session.players.first?.color ?? Arcade.green))
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x0B5A3A), Color(hex: 0x123A2A)]) { size in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.green) { size in
             SoloArcadeDPad(
                 engine: engine,
                 size: size.soloArcadeKeySize(fraction: 0.95, min: 120, max: 210),
-                tint: session.players.first?.color ?? Color(hex: 0x3DDC84)
+                tint: session.players.first?.color ?? Arcade.green
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

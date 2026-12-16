@@ -68,10 +68,10 @@ struct LaberintoGhost {
 
     var color: Color {
         switch index {
-        case 0: Color(hex: 0xFF4D5E)
-        case 1: Color(hex: 0xFF8FD8)
-        case 2: Color(hex: 0x38D6FF)
-        default: Color(hex: 0xFFA040)
+        case 0: Arcade.red
+        case 1: Arcade.magenta
+        case 2: Arcade.cyan
+        default: Arcade.orange
         }
     }
 }
@@ -152,7 +152,7 @@ final class LaberintoEngine: SoloArcadeEngine {
         (false, 7), (true, 20), (false, 7), (true, 20), (false, 5), (true, .infinity),
     ]
 
-    init(playerColor: Color = Color(hex: 0xFFD23F), seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
+    init(playerColor: Color = Arcade.yellow, seed: UInt64 = UInt64.random(in: 0...UInt64.max)) {
         self.playerColor = playerColor
         rng = SoloArcadeRandom(seed: seed)
         let grid = Self.map.map { Array($0) }
@@ -552,21 +552,24 @@ final class LaberintoEngine: SoloArcadeEngine {
                 fill.addRect(rect)
                 let inset: CGFloat = 5
                 // Borde de neón en cada lado que da a un pasillo.
-                if r > 0, !isWall(c, r - 1) {
-                    edges.move(to: CGPoint(x: rect.minX, y: rect.minY + inset))
-                    edges.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + inset))
+                // Cada tramo se recorta en las esquinas salientes y se alarga en las entrantes.
+                func trim(_ along: (Int, Int), _ diagonal: (Int, Int)) -> CGFloat {
+                    let a = (c + along.0, r + along.1), d = (c + diagonal.0, r + diagonal.1)
+                    func wall(_ t: (Int, Int)) -> Bool {
+                        t.0 >= 0 && t.0 < columns && t.1 >= 0 && t.1 < rows && isWall(t.0, t.1)
+                    }
+                    if !wall(a) { return (a.0 < 0 || a.0 >= columns || a.1 < 0 || a.1 >= rows) ? 0 : inset }
+                    return wall(d) ? -inset : 0
                 }
-                if r < rows - 1, !isWall(c, r + 1) {
-                    edges.move(to: CGPoint(x: rect.minX, y: rect.maxY - inset))
-                    edges.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - inset))
+                for side in [-1, 1] where r + side >= 0 && r + side < rows && !isWall(c, r + side) {
+                    let y = side < 0 ? rect.minY + inset : rect.maxY - inset
+                    edges.move(to: CGPoint(x: rect.minX + trim((-1, 0), (-1, side)), y: y))
+                    edges.addLine(to: CGPoint(x: rect.maxX - trim((1, 0), (1, side)), y: y))
                 }
-                if c > 0, !isWall(c - 1, r) {
-                    edges.move(to: CGPoint(x: rect.minX + inset, y: rect.minY))
-                    edges.addLine(to: CGPoint(x: rect.minX + inset, y: rect.maxY))
-                }
-                if c < columns - 1, !isWall(c + 1, r) {
-                    edges.move(to: CGPoint(x: rect.maxX - inset, y: rect.minY))
-                    edges.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY))
+                for side in [-1, 1] where c + side >= 0 && c + side < columns && !isWall(c + side, r) {
+                    let x = side < 0 ? rect.minX + inset : rect.maxX - inset
+                    edges.move(to: CGPoint(x: x, y: rect.minY + trim((0, -1), (side, -1))))
+                    edges.addLine(to: CGPoint(x: x, y: rect.maxY - trim((0, 1), (side, 1))))
                 }
             }
         }
@@ -580,32 +583,30 @@ final class LaberintoEngine: SoloArcadeEngine {
 
     func draw(_ ctx: GraphicsContext) {
         let s = Self.tileSize
-        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(Color(hex: 0x05071A)))
+        ctx.fill(Path(CGRect(origin: .zero, size: fieldSize)), with: .color(.black))
 
         // Paredes
         let flashing = levelClearAt != nil && Int(time * 6).isMultiple(of: 2)
         let neon = flashing ? Color.white : Self.levelColor(level)
-        ctx.fill(wallFill, with: .color(Color(hex: 0x0C1440)))
+        ctx.fill(wallFill, with: .color(.black))
         ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: neon.opacity(0.9), radius: 6))
-            layer.stroke(wallEdges, with: .color(neon), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            layer.stroke(wallEdges, with: .color(neon), style: StrokeStyle(lineWidth: 3, lineCap: .square))
         }
         // Puerta
         let doorRect = CGRect(x: CGFloat(Self.door.col) * s, y: CGFloat(Self.door.row) * s + s * 0.42, width: s, height: s * 0.16)
-        ctx.fill(Path(roundedRect: doorRect, cornerRadius: 2), with: .color(Color(hex: 0xFF8FD8)))
+        ctx.fill(Path(doorRect), with: .color(Arcade.magenta))
 
         // Puntos
         var dotPath = Path()
         for d in dots {
             let c = point(Double(d.col) + 0.5, Double(d.row) + 0.5)
-            dotPath.addEllipse(in: CGRect(x: c.x - 2.6, y: c.y - 2.6, width: 5.2, height: 5.2))
+            dotPath.addRect(CGRect(x: c.x - 2.2, y: c.y - 2.2, width: 4.4, height: 4.4))
         }
-        ctx.fill(dotPath, with: .color(Color(hex: 0xFFD9B3)))
-        let pulse = 0.75 + 0.25 * sin(time * 8)
-        for p in powers {
+        ctx.fill(dotPath, with: .color(Color(hex: 0xFFFFFF)))
+        for p in powers where Int(time * 5).isMultiple(of: 2) {
             let c = point(Double(p.col) + 0.5, Double(p.row) + 0.5)
-            let r = 7 * CGFloat(pulse)
-            SoloArcadeDraw.glow(ctx, Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), color: Color(hex: 0xFFD9B3), radius: 8)
+            let r: CGFloat = 7
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Color(hex: 0xFFFFFF)))
         }
 
         // Fantasmas
@@ -618,10 +619,13 @@ final class LaberintoEngine: SoloArcadeEngine {
         // Jugador
         drawPlayer(ctx)
 
+    }
+
+    func drawText(_ ctx: GraphicsContext) {
         for p in popups {
             let age = time - p.born
             ctx.draw(
-                Text(p.text).font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Color(hex: 0x38D6FF).opacity(1 - age)),
+                Text(p.text).font(Arcade.font(15)).foregroundStyle(Arcade.cyan),
                 at: CGPoint(x: p.position.x, y: p.position.y - CGFloat(age) * 16)
             )
         }
@@ -630,7 +634,7 @@ final class LaberintoEngine: SoloArcadeEngine {
             SoloArcadeDraw.banner(
                 ctx, at: point(Double(Self.door.col) + 0.5, 12.5),
                 title: banner.text, size: 26,
-                color: isOver ? Color(hex: 0xFF4D5E) : Theme.accent
+                color: isOver ? Arcade.red : Theme.accent
             )
         }
     }
@@ -660,14 +664,13 @@ final class LaberintoEngine: SoloArcadeEngine {
         }
         body.closeSubpath()
         ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: playerColor.opacity(0.7 * alpha), radius: 8))
             layer.fill(body, with: .color(playerColor.opacity(alpha)))
         }
         // Ojito
         if dyingSince == nil {
             let eyeAngle = facing - .pi / 2.6
             let e = CGPoint(x: c.x + CGFloat(cos(eyeAngle)) * r * 0.5, y: c.y + CGFloat(sin(eyeAngle)) * r * 0.5)
-            ctx.fill(Path(ellipseIn: CGRect(x: e.x - 1.8, y: e.y - 1.8, width: 3.6, height: 3.6)), with: .color(.black.opacity(0.8)))
+            ctx.fill(Path(ellipseIn: CGRect(x: e.x - 1.8, y: e.y - 1.8, width: 3.6, height: 3.6)), with: .color(.black))
         }
     }
 
@@ -697,11 +700,11 @@ final class LaberintoEngine: SoloArcadeEngine {
             body.closeSubpath()
 
             let flashingWhite = scared && remaining < 2 && Int(time * 6).isMultiple(of: 2)
-            let bodyColor = scared ? (flashingWhite ? Color(hex: 0xECEFF4) : Color(hex: 0x2B3BFF)) : g.color
-            SoloArcadeDraw.glow(ctx, body, color: bodyColor.opacity(0.8), radius: 6, fill: .color(bodyColor))
+            let bodyColor = scared ? (flashingWhite ? Color.white : Arcade.blue) : g.color
+            ctx.fill(body, with: .color(bodyColor))
 
             if scared {
-                let face = flashingWhite ? Color(hex: 0xFF4D5E) : Color(hex: 0xFFD9B3)
+                let face = flashingWhite ? Arcade.red : Color(hex: 0xFFFFFF)
                 for s: CGFloat in [-1, 1] {
                     ctx.fill(Path(ellipseIn: CGRect(x: c.x + s * r * 0.35 - 2, y: c.y - r * 0.3, width: 4, height: 4)), with: .color(face))
                 }
@@ -722,7 +725,7 @@ final class LaberintoEngine: SoloArcadeEngine {
             let e = CGPoint(x: c.x + s * r * 0.38, y: c.y - r * 0.2)
             ctx.fill(Path(ellipseIn: CGRect(x: e.x - 4, y: e.y - 5, width: 8, height: 10)), with: .color(.white))
             let pupil = CGPoint(x: e.x + CGFloat(dir.dx) * 2, y: e.y + CGFloat(dir.dy) * 2.5)
-            ctx.fill(Path(ellipseIn: CGRect(x: pupil.x - 2.3, y: pupil.y - 2.3, width: 4.6, height: 4.6)), with: .color(Color(hex: 0x1A2A8A)))
+            ctx.fill(Path(ellipseIn: CGRect(x: pupil.x - 2.3, y: pupil.y - 2.3, width: 4.6, height: 4.6)), with: .color(Arcade.blue))
         }
     }
 }

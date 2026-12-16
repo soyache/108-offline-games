@@ -21,14 +21,14 @@ struct LadrillosView: View {
 
     init(session: GameSession) {
         self.session = session
-        _engine = State(initialValue: LadrillosEngine(paddleColor: session.players.first?.color ?? Color(hex: 0x38D6FF)))
+        _engine = State(initialValue: LadrillosEngine(paddleColor: session.players.first?.color ?? Arcade.cyan))
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColors: [Color(hex: 0x5A1E3A), Color(hex: 0x2A1660)]) { total in
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.orange) { total in
             let size = total.soloArcadeDeckHalf
             SoloArcadeControlDeck(size: total) {
-                SoloArcadeTrackpad(hint: "Desliza para mover la paleta", tint: Color(hex: 0xFF8A3D)) { fraction in
+                SoloArcadeTrackpad(hint: "Desliza para mover la paleta", tint: Arcade.orange) { fraction in
                     engine.steer(by: fraction)
                 } onTap: {
                     engine.launch()
@@ -38,7 +38,7 @@ struct LadrillosView: View {
                     symbol: "arrow.up.circle",
                     caption: "Lanzar",
                     diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 86),
-                    tint: Color(hex: 0xFF4D5E),
+                    tint: Arcade.red,
                     accessibilityName: "Lanzar la pelota",
                     onPress: { engine.launch() }
                 )

@@ -27,19 +27,25 @@ struct DuelHUD: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// Lado a lado; en columnas angostas (iPhone Duo cerrado), una tarjeta sobre otra.
     private var players: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ForEach(session.players.indices, id: \.self) { i in
-                PlayerCard(
-                    player: session.players[i],
-                    isActive: activeIndex == i,
-                    seriesWins: session.seriesWins[i],
-                    detail: detail(i),
-                    caption: caption(i)
-                )
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 10) { cards }
+                .frame(idealWidth: 270, maxWidth: 520)
+            VStack(spacing: 10) { cards }
         }
-        .frame(maxWidth: 520)
+    }
+
+    private var cards: some View {
+        ForEach(session.players.indices, id: \.self) { i in
+            PlayerCard(
+                player: session.players[i],
+                isActive: activeIndex == i,
+                seriesWins: session.seriesWins[i],
+                detail: detail(i),
+                caption: caption(i)
+            )
+        }
     }
 
     @ViewBuilder private var messageView: some View {
