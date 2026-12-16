@@ -31,7 +31,7 @@ struct AirHockeyView: View {
         .onAppear {
             engine.onGameOver = { [session] winner, scores in
                 Task {
-                    guard await session.wait(.zero) else { return }
+                    guard await session.wait(.milliseconds(800)) else { return }
                     session.finish(winner: winner, scores: scores)
                 }
             }

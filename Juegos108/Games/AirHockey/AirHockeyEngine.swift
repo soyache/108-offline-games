@@ -175,11 +175,7 @@ final class AirHockeyEngine {
         Haptics.thud()
         if scores[scorer] >= Self.winningScore {
             isOver = true
-            let final = scores
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(800))
-                self?.onGameOver?(scorer, final)
-            }
+            onGameOver?(scorer, scores)
             return
         }
         placePuck(for: 1 - scorer)
@@ -359,7 +355,7 @@ final class AirHockeyEngine {
         if let resume = resumeAt, !isOver, now < resume {
             for i in 0..<2 {
                 var c = ctx
-                let p = toScreen(CGPoint(x: i == 0 ? L * 0.4 : L * 0.6, y: W / 2))
+                let p = toScreen(CGPoint(x: i == 0 ? L / 2 - 34 : L / 2 + 34, y: W / 2))
                 c.translateBy(x: p.x, y: p.y)
                 c.rotate(by: textRotation(i))
                 let text = goalFlash != nil ? (goalFlash!.player == i ? "¡GOL!" : "Te toca") : "¡Listos!"
