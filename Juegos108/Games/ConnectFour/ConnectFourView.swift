@@ -141,28 +141,34 @@ struct ConnectFourBoardView: View {
                         }
                     }
                     ConnectFourFrame(cols: cols, rows: rows)
-                        .fill(
-                            Arcade.blue,
-                            style: FillStyle(eoFill: true)
-                        )
-                        .allowsHitTesting(false)
+                        .fill(Arcade.darkBlue, style: FillStyle(eoFill: true))
+                    // Aros y borde más claros: así también resaltan las fichas azules.
+                    ConnectFourFrame(cols: cols, rows: rows)
+                        .stroke(Arcade.blue, lineWidth: max(3, cell * 0.06))
+                    if let last = game.lastDrop, game.winningLine == nil {
+                        Rectangle()
+                            .fill(.white)
+                            .frame(width: cell * 0.2, height: cell * 0.2)
+                            .position(x: cell * (CGFloat(last % cols) + 0.5), y: cell * (CGFloat(last / cols) + 0.5))
+                    }
                 }
                 .frame(width: boardW, height: boardH)
                 .animation(.easeIn(duration: 0.28), value: game.board)
                 .pixelated(3)
                 .frame(width: boardW, height: boardH)
                 .allowsHitTesting(false)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in hoverColumn = column(at: value.location.x, cell: cell) }
-                        .onEnded { value in
-                            let col = column(at: value.location.x, cell: cell)
-                            hoverColumn = nil
-                            if let col { game.tap(column: col) }
-                        }
-                )
             }
+            // También vale tocar la fila de la ficha en mano.
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in hoverColumn = column(at: value.location.x, cell: cell) }
+                    .onEnded { value in
+                        let col = column(at: value.location.x, cell: cell)
+                        hoverColumn = nil
+                        if let col { game.tap(column: col) }
+                    }
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .ignore)
@@ -175,7 +181,7 @@ struct ConnectFourBoardView: View {
     }
 
     private func column(at x: CGFloat, cell: CGFloat) -> Int? {
-        let col = Int(x / cell)
+        let col = Int((x / cell).rounded(.down))
         return (0..<cols).contains(col) ? col : nil
     }
 
