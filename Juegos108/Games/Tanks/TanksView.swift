@@ -181,6 +181,7 @@ struct TanksView: View {
                         .padding(.horizontal, 10)
                     TanksControls(game: game, compact: true)
                 }
+                .padding(.top, 4)
                 .padding(.bottom, 6)
             } else {
                 // 0.56: en vertical los controles necesitan más de la mitad; con menos se desbordaban.
