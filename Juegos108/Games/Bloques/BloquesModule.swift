@@ -27,36 +27,48 @@ struct BloquesView: View {
     var body: some View {
         SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.magenta) { total in
             let size = total.soloArcadeDeckHalf
-            SoloArcadeControlDeck(size: total) {
-                SoloArcadeDPad(
-                    engine: engine,
-                    size: size.soloArcadeKeySize(fraction: 0.95, min: 110, max: 190),
-                    tint: Arcade.blue,
-                    upSymbol: "arrow.down.to.line",
-                    upName: "Dejar caer",
-                    downName: "Bajar rápido"
-                )
-            } right: {
-                HStack(spacing: 14) {
-                    SoloArcadeKey(
-                        symbol: "square.on.square",
-                        caption: "Guardar",
-                        diameter: size.soloArcadeKeySize(fraction: 0.38, min: 44, max: 62),
-                        tint: Arcade.green,
-                        accessibilityName: "Guardar pieza",
-                        onPress: { engine.press(.special) }
-                    )
-                    SoloArcadeKey(
-                        symbol: "arrow.clockwise",
-                        caption: "Girar",
-                        diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 88),
-                        tint: Arcade.magenta,
-                        accessibilityName: "Girar",
-                        onPress: { engine.press(.action) }
-                    )
+            if total.width < 330 {
+                // Columna angosta (Duo cerrado): cruceta a la izquierda y los dos botones apilados.
+                HStack(spacing: 10) {
+                    pad(min(max(total.width - 92, 134), total.height))
+                    VStack(spacing: 10) {
+                        rotateKey(72)
+                        holdKey(50)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                SoloArcadeControlDeck(size: total) {
+                    pad(size.soloArcadeKeySize(fraction: 0.95, min: 134, max: 210))
+                } right: {
+                    HStack(spacing: 14) {
+                        holdKey(size.soloArcadeKeySize(fraction: 0.38, min: 44, max: 72))
+                        rotateKey(size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 100))
+                    }
                 }
             }
         }
+    }
+
+    private func pad(_ size: CGFloat) -> some View {
+        SoloArcadeDPad(
+            engine: engine, size: size, tint: Arcade.cyan,
+            upSymbol: "arrow.down.to.line", upName: "Dejar caer", downName: "Bajar rápido"
+        )
+    }
+
+    private func holdKey(_ diameter: CGFloat) -> some View {
+        SoloArcadeKey(
+            symbol: "square.on.square", caption: "Guardar", diameter: diameter, tint: Arcade.green,
+            accessibilityName: "Guardar pieza", onPress: { engine.press(.special) }
+        )
+    }
+
+    private func rotateKey(_ diameter: CGFloat) -> some View {
+        SoloArcadeKey(
+            symbol: "arrow.clockwise", caption: "Girar", diameter: diameter, tint: Arcade.magenta,
+            accessibilityName: "Girar", onPress: { engine.press(.action) }
+        )
     }
 }
 

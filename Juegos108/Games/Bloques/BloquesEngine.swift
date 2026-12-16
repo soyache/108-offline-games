@@ -107,6 +107,8 @@ final class BloquesEngine: SoloArcadeEngine {
     private var gravityTimer = 0.0
     private var lockTimer: Double?
     private var lockResets = 0
+    /// Fila más baja que ha tocado la pieza: solo bajar de ahí da una espera nueva.
+    private var lowestRow = 0
     private var softDrop = false
     private var horizontal: SoloArcadeButton?
     private var repeatTimer = 0.0
@@ -168,8 +170,6 @@ final class BloquesEngine: SoloArcadeEngine {
         if isGrounded {
             lockTimer = (lockTimer ?? 0) + dt
             if let lockTimer, lockTimer >= 0.5 { lock() }
-        } else {
-            lockTimer = nil
         }
     }
 
@@ -248,7 +248,12 @@ final class BloquesEngine: SoloArcadeEngine {
         guard isValid(moved) else { return false }
         self.current = moved
         if dx != 0 { touchLock() }
-        if dy > 0 { lockTimer = nil }
+        let row = moved.cells.map(\.y).max() ?? 0
+        if row > lowestRow {
+            lowestRow = row
+            lockTimer = nil
+            lockResets = 0
+        }
         return true
     }
 
@@ -370,6 +375,7 @@ final class BloquesEngine: SoloArcadeEngine {
         gravityTimer = 0
         lockTimer = nil
         lockResets = 0
+        lowestRow = piece.cells.map(\.y).max() ?? 0
         if isValid(piece) {
             current = piece
         } else {
@@ -411,10 +417,10 @@ final class BloquesEngine: SoloArcadeEngine {
         var grid = Path()
         for x in 1..<Self.columns {
             for y in 1..<Self.visibleRows {
-                grid.addRect(CGRect(x: CGFloat(x) * cell - 2, y: CGFloat(y) * cell - 2, width: 4, height: 4))
+                grid.addRect(CGRect(x: CGFloat(x) * cell - 2.5, y: CGFloat(y) * cell - 2.5, width: 5, height: 5))
             }
         }
-        ctx.fill(grid, with: .color(Arcade.blue))
+        ctx.fill(grid, with: .color(Arcade.darkBlue))
 
         // Tablero
         let flashing = Set(clearingRows)
@@ -435,7 +441,7 @@ final class BloquesEngine: SoloArcadeEngine {
             let ghost = current.moved(0, dropDistance(current))
             for c in ghost.cells where c.y >= Self.hiddenRows {
                 let r = cellRect(c.x, c.y).insetBy(dx: 2, dy: 2)
-                ctx.stroke(Path(r), with: .color(current.kind.color), lineWidth: 2)
+                ctx.stroke(Path(r.insetBy(dx: 1, dy: 1)), with: .color(current.kind.color), lineWidth: 4)
             }
             for c in current.cells where c.y >= Self.hiddenRows {
                 drawBlock(ctx, cellRect(c.x, c.y), color: current.kind.color)
@@ -470,7 +476,7 @@ final class BloquesEngine: SoloArcadeEngine {
         ctx.arcadeText("Sigue", size: 13, color: Arcade.cyan, at: CGPoint(x: x, y: 18))
         ctx.arcadeText("Guardada", size: 13, color: Arcade.cyan, at: CGPoint(x: x, y: 300))
         if holdKind == nil {
-            ctx.arcadeText("Desliza ↑", size: 13, color: Arcade.gray, at: CGPoint(x: x, y: 354))
+            ctx.arcadeText("Vacía", size: 13, color: Arcade.gray, at: CGPoint(x: x, y: 354))
         }
 
         if let banner, time < banner.until {
