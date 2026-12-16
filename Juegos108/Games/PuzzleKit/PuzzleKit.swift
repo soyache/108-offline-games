@@ -36,9 +36,9 @@ enum PuzzleLevel: String, CaseIterable, Identifiable {
 
 /// Récord del jugador activo en un juego (nil si es invitado o aún no tiene).
 @MainActor
-func puzzleBestScore(store: ProfileStore?, session: GameSession) -> Int? {
+func puzzleBestScore(store: ProfileStore?, session: GameSession, level: PuzzleLevel? = nil) -> Int? {
     guard let store, let id = session.players.first?.participant.profileID else { return nil }
-    return store.profile(id)?.stats(for: session.definition.id).bestScore
+    return store.profile(id)?.stats(for: session.definition.id).best(level: level?.rawValue)
 }
 
 /// "1:05"
@@ -51,6 +51,7 @@ struct PuzzleHUD<Actions: View>: View {
     let session: GameSession
     let stats: [(label: String, value: String)]
     let message: String?
+    let level: PuzzleLevel?
     let actions: Actions
     @Environment(ProfileStore.self) private var store: ProfileStore?
 
@@ -58,17 +59,20 @@ struct PuzzleHUD<Actions: View>: View {
         session: GameSession,
         stats: [(label: String, value: String)],
         message: String? = nil,
+        level: PuzzleLevel? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
         self.session = session
         self.stats = stats
         self.message = message
+        self.level = level
         self.actions = actions()
     }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             content(compact: false)
+                .fixedSize(horizontal: false, vertical: true)
             content(compact: true)
         }
         .padding(.top, 44)
@@ -86,14 +90,16 @@ struct PuzzleHUD<Actions: View>: View {
                             .foregroundStyle(player.color)
                             .lineLimit(1)
                         Text(session.definition.title)
-                            .font(Arcade.font(10))
+                            .font(Arcade.font(13))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .foregroundStyle(Theme.secondaryText)
                     }
                 }
                 Spacer(minLength: 4)
-                if let best = puzzleBestScore(store: store, session: session) {
+                if let best = puzzleBestScore(store: store, session: session, level: level) {
                     ArcadeLabel("\(best)", systemImage: "crown.fill")
-                        .font(Arcade.font(10))
+                        .font(Arcade.font(13))
                         .foregroundStyle(Theme.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -120,7 +126,7 @@ struct PuzzleHUD<Actions: View>: View {
                 VStack(spacing: 8) { actions }
             }
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
     }
 
@@ -128,10 +134,10 @@ struct PuzzleHUD<Actions: View>: View {
         ForEach(Array(stats.enumerated()), id: \.offset) { _, stat in
             VStack(spacing: 2) {
                 Text(stat.label)
-                    .font(Arcade.font(10))
+                    .font(Arcade.font(compact ? 10 : 13))
                     .foregroundStyle(Theme.secondaryText)
                 Text(stat.value)
-                    .font(Theme.titleFont(compact ? 18 : 22))
+                    .font(Theme.titleFont(compact ? 20 : 27))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -216,8 +222,9 @@ struct PuzzleLevelPicker: View {
                                     .font(Arcade.font(17))
                                     .foregroundStyle(.white)
                                 Text(details(level))
-                                    .font(Arcade.font(10))
+                                    .font(Arcade.font(13))
                                     .foregroundStyle(Theme.secondaryText)
+                                    .multilineTextAlignment(.leading)
                             }
                             Spacer()
                             ArcadeSymbol(systemName: "chevron.right")

@@ -49,8 +49,13 @@ struct GameStats: Codable, Hashable {
     var draws: Int = 0
     var plays: Int = 0
     var bestScore: Int?
+    /// Récord de cada dificultad, en los juegos que la tienen (`PuzzleLevel.rawValue`).
+    var bestByLevel: [String: Int] = [:]
 
     init() {}
+
+    /// Récord del juego, o el de una dificultad.
+    func best(level: String?) -> Int? { level.map { bestByLevel[$0] } ?? bestScore }
 
     // Decodificación tolerante: si en el futuro se agregan campos, los datos viejos siguen cargando.
     init(from decoder: Decoder) throws {
@@ -60,6 +65,7 @@ struct GameStats: Codable, Hashable {
         draws = try c.decodeIfPresent(Int.self, forKey: .draws) ?? 0
         plays = try c.decodeIfPresent(Int.self, forKey: .plays) ?? (wins + losses + draws)
         bestScore = try c.decodeIfPresent(Int.self, forKey: .bestScore)
+        bestByLevel = try c.decodeIfPresent([String: Int].self, forKey: .bestByLevel) ?? [:]
     }
 }
 

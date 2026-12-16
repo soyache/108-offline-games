@@ -17,46 +17,55 @@ struct DuelHUD: View {
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            VStack(spacing: 12) {
-                players
-                messageView
+            VStack(spacing: 16) {
+                players(roomy: true)
+                messageView(size: 20)
             }
-            players
+            VStack(spacing: 12) {
+                players(roomy: false)
+                messageView(size: 17)
+            }
+            players(roomy: false)
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Lado a lado; en columnas angostas (iPhone Duo cerrado), una tarjeta sobre otra.
-    private var players: some View {
+    /// `roomy`: si sobra ancho (Duo abierto), tarjetas grandes que se leen desde el otro lado de la mesa.
+    private func players(roomy: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 10) { cards }
+            if roomy {
+                HStack(alignment: .top, spacing: 14) { cards(roomy: true) }
+                    .frame(idealWidth: 500, maxWidth: 640)
+            }
+            HStack(alignment: .top, spacing: 10) { cards(roomy: false) }
                 .frame(idealWidth: 270, maxWidth: 520)
-            VStack(spacing: 10) { cards }
+            VStack(spacing: 10) { cards(roomy: false) }
         }
     }
 
-    private var cards: some View {
+    private func cards(roomy: Bool) -> some View {
         ForEach(session.players.indices, id: \.self) { i in
             PlayerCard(
                 player: session.players[i],
                 isActive: activeIndex == i,
                 seriesWins: session.seriesWins[i],
                 detail: detail(i),
-                caption: caption(i)
+                caption: caption(i),
+                roomy: roomy
             )
         }
     }
 
-    @ViewBuilder private var messageView: some View {
+    @ViewBuilder private func messageView(size: CGFloat) -> some View {
         if let message, !message.isEmpty {
             Text(message)
-                .font(Arcade.font(17))
+                .font(Arcade.font(size))
                 .lineSpacing(4)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.2), value: message)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -67,19 +76,20 @@ struct PlayerCard: View {
     var seriesWins: Int = 0
     var detail: String = ""
     var caption: String = ""
+    var roomy = false
 
     var body: some View {
-        VStack(spacing: 7) {
-            HStack(spacing: 8) {
-                PlayerAvatar(player: player, size: 36)
+        VStack(spacing: roomy ? 10 : 7) {
+            HStack(spacing: roomy ? 12 : 8) {
+                PlayerAvatar(player: player, size: roomy ? 54 : 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(player.name)
-                        .font(Arcade.font(17))
+                        .font(Arcade.font(roomy ? 27 : 17))
                         .foregroundStyle(player.color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(isActive ? "▶ Turno" : "Ganó \(seriesWins)")
-                        .font(Arcade.font(10))
+                        .font(Arcade.font(roomy ? 17 : 13))
                         .foregroundStyle(isActive ? .white : Arcade.gray)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -88,20 +98,22 @@ struct PlayerCard: View {
             }
             if !detail.isEmpty {
                 Text(detail)
-                    .font(Arcade.font(30))
+                    .font(Arcade.font(roomy ? 50 : 33))
                     .foregroundStyle(isActive ? .white : player.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
             }
             if !caption.isEmpty {
                 Text(caption)
-                    .font(Arcade.font(10))
+                    .font(Arcade.font(roomy ? 17 : 13))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
             }
         }
-        .padding(10)
+        // Sin esto, un punto de menos en la altura encoge el nombre.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(roomy ? 14 : 10)
         .frame(maxWidth: .infinity)
         .arcadeFrame(isActive ? player.color : Arcade.darkGray, lineWidth: isActive ? 4 : 3)
         .accessibilityElement(children: .combine)

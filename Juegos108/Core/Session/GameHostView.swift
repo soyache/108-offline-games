@@ -180,7 +180,7 @@ struct SeriesScoreView: View {
                     Text("\(session.seriesWins[0]) – \(session.seriesWins[1])")
                         .font(Theme.titleFont(30))
                         .foregroundStyle(.white)
-                        if session.seriesDraws > 0 {
+                    if session.seriesDraws > 0 {
                         Text("\(session.seriesDraws) empate\(session.seriesDraws == 1 ? "" : "s")")
                             .font(Arcade.font(10))
                             .foregroundStyle(Theme.secondaryText)

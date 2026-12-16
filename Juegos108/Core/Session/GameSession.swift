@@ -128,10 +128,10 @@ final class GameSession: Identifiable {
         Haptics.selection()
     }
 
-    /// Para juegos de un jugador.
-    func finishSolo(score: Int, higherIsBetter: Bool = true) {
+    /// Para juegos de un jugador. `level`: dificultad, si el juego lleva un récord por cada una.
+    func finishSolo(score: Int, higherIsBetter: Bool = true, level: String? = nil) {
         guard outcome == nil, !isAbandoned, let player = players.first else { return }
-        let isRecord = store?.recordSolo(gameID: definition.id, player: player, score: score, higherIsBetter: higherIsBetter) ?? false
+        let isRecord = store?.recordSolo(gameID: definition.id, player: player, score: score, higherIsBetter: higherIsBetter, level: level) ?? false
         outcome = .solo(score: score, isRecord: isRecord)
         Haptics.success()
     }

@@ -38,11 +38,16 @@ struct SoloArcadeLayoutPlan: Equatable {
     /// Espacio libre arriba a la izquierda para el botón de salir de `GameHostView`.
     static let exitButtonSpace: CGFloat = 66
     static let hudStripHeight: CGFloat = 50
+    /// Con el Duo abierto sobra ancho: la tira crece para que los datos se lean de lejos.
+    static let roomyStripHeight: CGFloat = 74
+    static func stripHeight(width: CGFloat) -> CGFloat { width >= 600 ? roomyStripHeight : hudStripHeight }
 
-    init(size: CGSize, fold: CGRect?) {
+    /// `aspect` es ancho / alto de la cancha: en pantalla ancha, lo que la cancha no usa es para los controles.
+    init(size: CGSize, fold: CGRect?, aspect: CGFloat? = nil) {
         let r = CGRect(origin: .zero, size: size)
         guard size.width > 0, size.height > 0 else { return }
         let gap: CGFloat = 10
+        let strip = Self.stripHeight(width: size.width)
 
         if let fold, fold.intersects(r) {
             if fold.isVerticalFold {
@@ -53,7 +58,7 @@ struct SoloArcadeLayoutPlan: Equatable {
             } else {
                 let top = CGRect(x: 0, y: 0, width: size.width, height: max(0, fold.minY))
                 let bottom = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY))
-                hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: Self.hudStripHeight)
+                hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: strip)
                 field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, top.maxY - hud.maxY - 4 - gap))
                 controls = bottom.insetBy(dx: gap * 1.5, dy: gap)
             }
@@ -61,12 +66,13 @@ struct SoloArcadeLayoutPlan: Equatable {
         }
 
         if size.height >= size.width * 1.1 {
-            hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: Self.hudStripHeight)
-            let controlsHeight = min(max(size.height * 0.27, 150), 250)
+            hud = CGRect(x: Self.exitButtonSpace, y: 0, width: max(0, size.width - Self.exitButtonSpace - gap), height: strip)
+            let controlsHeight = min(max(size.height * 0.25, 150), 250)
             controls = CGRect(x: gap, y: size.height - controlsHeight, width: size.width - gap * 2, height: controlsHeight - gap)
             field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, controls.minY - hud.maxY - 4 - gap))
         } else {
-            let columnWidth = min(max(size.width * 0.3, 180), 320)
+            let spare = aspect.map { size.width - gap * 3 - size.height * $0 } ?? size.width * 0.3
+            let columnWidth = min(max(spare, size.width * 0.3, 180), 320)
             column(in: CGRect(x: gap, y: 0, width: columnWidth, height: size.height))
             field = CGRect(x: columnWidth + gap * 2, y: gap, width: max(0, size.width - columnWidth - gap * 3), height: size.height - gap * 2)
         }
@@ -114,7 +120,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let plan = SoloArcadeLayoutPlan(size: proxy.size, fold: proxy.foldFrame)
+            let plan = SoloArcadeLayoutPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height))
             ZStack(alignment: .topLeading) {
                 field
                     .frame(width: plan.field.width, height: plan.field.height)
@@ -134,6 +140,10 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { paused = true }
+        }
+        .onChange(of: running) { _, running in
+            // Un botón apretado al abrirse un aviso no debe quedarse trabado.
+            if !running { SoloArcadeButton.allCases.forEach(engine.release) }
         }
     }
 
@@ -291,28 +301,38 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
         TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !running)) { _ in
             content
         }
+        .onGeometryChange(for: Bool.self) { !vertical && $0.size.height > 60 } action: { roomy = $0 }
     }
+
+    @State private var roomy = false
 
     @ViewBuilder private var content: some View {
             if vertical {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        playerChip
-                        Spacer(minLength: 4)
-                        pauseButton
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            playerChip
+                            Spacer(minLength: 4)
+                            pauseButton
+                        }
+                        scoreBlock
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) { stats }
                     }
-                    scoreBlock
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        if let best { stat(SoloArcadeHUDItem(title: "Récord", value: "\(max(best, engine.score))", symbol: "crown.fill")) }
-                        ForEach(engine.hudItems) { stat($0) }
+                    // Duo cerrado: los puntos junto a la pausa y los datos en una sola fila.
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            scoreBlock
+                            Spacer(minLength: 4)
+                            pauseButton
+                        }
+                        HStack(spacing: 6) { stats }
                     }
-                    Spacer(minLength: 0)
                 }
-                .padding(12)
+                .padding(10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .arcadeFrame(Arcade.darkGray)
             } else {
-                HStack(spacing: 10) {
+                HStack(spacing: roomy ? 16 : 10) {
                     scoreBlock
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) { strip(includeBest: true, includePlayer: true) }
@@ -326,6 +346,11 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
             }
     }
 
+    @ViewBuilder private var stats: some View {
+        if let best { stat(SoloArcadeHUDItem(title: "Récord", value: "\(max(best, engine.score))", symbol: "crown.fill")) }
+        ForEach(engine.hudItems) { stat($0) }
+    }
+
     @ViewBuilder private func strip(includeBest: Bool, includePlayer: Bool) -> some View {
         if includeBest, let best {
             compactStat(SoloArcadeHUDItem(title: "Récord", value: "\(max(best, engine.score))", symbol: "crown.fill"))
@@ -337,9 +362,9 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     @ViewBuilder private var playerChip: some View {
         if let player {
             HStack(spacing: 6) {
-                PlayerAvatar(player: player, size: 26)
+                PlayerAvatar(player: player, size: roomy ? 40 : 26)
                 Text(player.name)
-                    .font(Arcade.font(10))
+                    .font(Arcade.font(roomy ? 20 : 13))
                     .foregroundStyle(player.color)
                     .lineLimit(1)
             }
@@ -349,10 +374,10 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     private var scoreBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("PUNTOS")
-                .font(Arcade.font(10))
+                .font(Arcade.font(roomy ? 17 : 13))
                 .foregroundStyle(Theme.secondaryText)
             Text("\(engine.score)")
-                .font(Theme.titleFont(vertical ? 34 : 24))
+                .font(Theme.titleFont(vertical || roomy ? 33 : 23))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -364,6 +389,8 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
             Text(item.title.uppercased())
                 .font(Arcade.font(10))
                 .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+                .fixedSize()
             HStack(spacing: 4) {
                 if let symbol = item.symbol {
                     ArcadeSymbol(systemName: symbol)
@@ -385,16 +412,16 @@ struct SoloArcadeHUD<Engine: SoloArcadeEngine>: View {
     private func compactStat(_ item: SoloArcadeHUDItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(item.title.uppercased())
-                .font(Arcade.font(9))
+                .font(Arcade.font(roomy ? 13 : 10))
                 .foregroundStyle(Theme.secondaryText)
             HStack(spacing: 3) {
                 if let symbol = item.symbol {
                     ArcadeSymbol(systemName: symbol)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: roomy ? 16 : 10, weight: .bold))
                         .foregroundStyle(Theme.accent)
                 }
                 Text(item.value)
-                    .font(Arcade.font(13))
+                    .font(Arcade.font(roomy ? 23 : 13))
                     .foregroundStyle(.white)
             }
         }

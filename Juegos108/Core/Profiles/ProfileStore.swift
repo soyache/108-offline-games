@@ -31,6 +31,32 @@ final class ProfileStore {
         var profiles: [Profile]
         var history: [MatchRecord]
         var lastParticipants: [String: [Participant]]?
+        /// Registros que no se pudieron leer (no se guarda).
+        var damaged = 0
+
+        private enum CodingKeys: String, CodingKey { case profiles, history, lastParticipants }
+
+        init(profiles: [Profile], history: [MatchRecord], lastParticipants: [String: [Participant]]) {
+            self.profiles = profiles
+            self.history = history
+            self.lastParticipants = lastParticipants
+        }
+
+        /// Cada registro se lee por separado: uno dañado no se lleva a los demás.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let readProfiles = try c.decode([Readable<Profile>].self, forKey: .profiles)
+            let readHistory = (try? c.decode([Readable<MatchRecord>].self, forKey: .history)) ?? []
+            profiles = readProfiles.compactMap(\.value)
+            history = readHistory.compactMap(\.value)
+            lastParticipants = try? c.decodeIfPresent([String: [Participant]].self, forKey: .lastParticipants)
+            damaged = readProfiles.count - profiles.count + readHistory.count - history.count
+        }
+    }
+
+    private struct Readable<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
     }
 
     /// - Parameter fileURL: `nil` = solo en memoria (previews y tests).
@@ -184,17 +210,19 @@ final class ProfileStore {
 
     /// Registra una partida de un jugador. Devuelve `true` si es récord nuevo.
     @discardableResult
-    func recordSolo(gameID: String, player: Player, score: Int, higherIsBetter: Bool = true) -> Bool {
+    func recordSolo(gameID: String, player: Player, score: Int, higherIsBetter: Bool = true, level: String? = nil) -> Bool {
         var isRecord = false
         if let id = player.participant.profileID, let i = profiles.firstIndex(where: { $0.id == id }) {
             var stats = profiles[i].stats(for: gameID)
             stats.plays += 1
-            if let best = stats.bestScore {
-                isRecord = higherIsBetter ? score > best : score < best
-            } else {
-                isRecord = true
+            func beats(_ best: Int?) -> Bool {
+                guard let best else { return true }
+                return higherIsBetter ? score > best : score < best
             }
-            if isRecord { stats.bestScore = score }
+            // Terminar en cero no es un récord que celebrar.
+            isRecord = beats(stats.best(level: level)) && !(higherIsBetter && score <= 0)
+            if let level, beats(stats.bestByLevel[level]) { stats.bestByLevel[level] = score }
+            if beats(stats.bestScore) { stats.bestScore = score }
             profiles[i].stats[gameID] = stats
         }
         appendHistory(gameID: gameID, players: [player], winnerIndex: 0, scores: [score])
@@ -244,12 +272,18 @@ final class ProfileStore {
             profiles = snapshot.profiles
             history = snapshot.history
             lastParticipants = snapshot.lastParticipants ?? [:]
+            if snapshot.damaged > 0 { backUpDamagedFile(fileURL) }
         } catch {
-            // Si el archivo está dañado, se guarda una copia para no perder datos y se empieza de cero.
-            let backup = fileURL.deletingPathExtension().appendingPathExtension("corrupt.json")
-            try? FileManager.default.removeItem(at: backup)
-            try? FileManager.default.copyItem(at: fileURL, to: backup)
+            // Si el archivo entero está dañado, se empieza de cero.
+            backUpDamagedFile(fileURL)
         }
+    }
+
+    /// Copia del archivo dañado, con la fecha en el nombre para no pisar las anteriores.
+    private func backUpDamagedFile(_ url: URL) {
+        let stamp = Int(Date.now.timeIntervalSince1970)
+        let backup = url.deletingPathExtension().appendingPathExtension("corrupt-\(stamp).json")
+        try? FileManager.default.copyItem(at: url, to: backup)
     }
 
     private func save() {

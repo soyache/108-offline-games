@@ -29,7 +29,7 @@ struct HistoryView: View {
         .background(AppBackground())
         .arcadeDialog(
             "¿Borrar todo el historial?", isPresented: $confirmClear,
-            message: "Las victorias de cada jugador se conservan.", confirm: "Borrar"
+            message: "También se borra el cara a cara entre jugadores. Las victorias de cada uno se conservan.", confirm: "Borrar"
         ) { store.clearHistory() }
     }
 }

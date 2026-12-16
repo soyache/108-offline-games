@@ -12,6 +12,8 @@ struct SoloArcadeKey: View {
     var onRelease: () -> Void = {}
 
     @State private var isDown = false
+    /// Vuelve solo a `false` también si el sistema cancela el toque (aviso, llamada…).
+    @GestureState private var isTouching = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -23,21 +25,20 @@ struct SoloArcadeKey: View {
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
+                        .updating($isTouching) { _, touching, _ in touching = true }
                         .onChanged { _ in
                             guard !isDown else { return }
                             isDown = true
                             Haptics.tap()
                             onPress()
                         }
-                        .onEnded { _ in
-                            guard isDown else { return }
-                            isDown = false
-                            onRelease()
-                        }
+                        .onEnded { _ in letGo() }
                 )
+                .onChange(of: isTouching) { _, touching in if !touching { letGo() } }
+                .onDisappear(perform: letGo)
             if let caption {
                 Text(caption)
-                    .font(Arcade.font(11))
+                    .font(Arcade.font(diameter >= 72 ? 13 : 10))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .fixedSize()
@@ -50,6 +51,12 @@ struct SoloArcadeKey: View {
             onPress()
             onRelease()
         }
+    }
+
+    private func letGo() {
+        guard isDown else { return }
+        isDown = false
+        onRelease()
     }
 }
 
@@ -111,7 +118,7 @@ struct SoloArcadeTrackpad: View {
                         ArcadeSymbol(systemName: "arrow.left.and.right")
                             .font(.system(size: 22, weight: .heavy))
                         Text(hint)
-                            .font(Arcade.font(12))
+                            .font(Arcade.font(proxy.size.width > 240 ? 17 : 13))
                             .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(tint)
@@ -172,7 +179,7 @@ extension CGSize {
     }
 
     /// Tamaño razonable de un control para este espacio.
-    func soloArcadeKeySize(fraction: CGFloat = 0.42, min lower: CGFloat = 44, max upper: CGFloat = 84) -> CGFloat {
+    func soloArcadeKeySize(fraction: CGFloat = 0.42, min lower: CGFloat = 44, max upper: CGFloat = 104) -> CGFloat {
         Swift.min(Swift.max(Swift.min(width, height) * fraction, lower), upper)
     }
 }
