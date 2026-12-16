@@ -156,7 +156,7 @@ private struct RPSPanel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text("Serie: \(game.session.seriesWins[player])")
-                .font(Arcade.font(10))
+                .font(Arcade.font(13))
                 .foregroundStyle(Theme.secondaryText)
         }
     }
@@ -173,26 +173,33 @@ private struct RPSPanel: View {
         .animation(.linear(duration: 0.14), value: game.match.wins[player])
     }
 
+    /// Uno al lado del otro; en paneles altos (Duo cerrado), uno sobre otro.
     private var buttons: some View {
-        HStack(spacing: 6) {
-            ForEach(RPSHand.allCases, id: \.self) { hand in
-                Button {
-                    game.pick(hand, for: player)
-                } label: {
-                    VStack(spacing: 4) {
-                        PixelSprite(rows: hand.sprite).frame(maxWidth: 64, maxHeight: 64)
-                        Text(hand.title)
-                            .font(Arcade.font(10))
-                            .foregroundStyle(.white.opacity(0.85))
+        GeometryReader { proxy in
+            let tall = proxy.size.height > proxy.size.width
+            let outer = tall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            let inner = tall ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+            outer {
+                ForEach(RPSHand.allCases, id: \.self) { hand in
+                    Button {
+                        game.pick(hand, for: player)
+                    } label: {
+                        inner {
+                            PixelSprite(rows: hand.sprite).frame(maxWidth: 96, maxHeight: 96)
+                            Text(hand.title)
+                                .font(Arcade.font(tall ? 17 : 13))
+                                .foregroundStyle(.white)
+                                .fixedSize()
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, maxHeight: tall ? .infinity : 150)
+                        .arcadeFrame(.white)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: 110)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 6)
-                    .arcadeFrame(.white)
+                    .buttonStyle(CardPressStyle())
+                    .accessibilityLabel(hand.title)
                 }
-                .buttonStyle(CardPressStyle())
-                .accessibilityLabel(hand.title)
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .transition(.identity)
     }
@@ -246,15 +253,19 @@ private struct RPSScene: View {
     private func content(handSize: CGFloat, wide: Bool) -> some View {
         switch game.phase {
         case .choosing:
-            Text("VS")
-                .font(Theme.titleFont(max(24, handSize * 0.6)))
-                .foregroundStyle(Theme.accent)
+            fists(handSize: handSize, wide: wide, raised: false) {
+                Text("VS")
+                    .font(Theme.titleFont(40))
+                    .foregroundStyle(Theme.accent)
+            }
         case .countdown(let step):
-            Text(["Piedra…", "Papel…", "¡Tijera!"][step])
-                .font(Theme.titleFont(max(22, min(44, handSize * 0.4))))
-                .foregroundStyle(.white)
-                .id(step)
-                .transition(.identity)
+            // Las jugadas suben y bajan con cada palabra, como las manos en la vida real.
+            fists(handSize: handSize, wide: wide, raised: step % 2 == 0) {
+                Text(["Piedra…", "Papel…", "¡Tijera!"][step])
+                    .font(Theme.titleFont(27))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+            }
         case .reveal, .over:
             if let hands = game.lastRound {
                 let layout = wide
@@ -269,6 +280,30 @@ private struct RPSScene: View {
                 .transition(.identity)
             }
         }
+    }
+
+    /// Las dos jugadas tapadas con un letrero en medio.
+    private func fists<Label: View>(handSize: CGFloat, wide: Bool, raised: Bool, @ViewBuilder label: () -> Label) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 14))
+        let lift = raised ? -handSize * 0.12 : 0
+        return layout {
+            hidden(0, size: handSize * 0.8).offset(y: lift)
+            label().frame(width: 130)
+            hidden(1, size: handSize * 0.8).offset(y: lift)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Recuadro con "?"; se llena del color del jugador cuando ya eligió.
+    private func hidden(_ i: Int, size: CGFloat) -> some View {
+        let ready = game.picks[i] != nil
+        let color = game.session.players[i].color
+        return Text("?")
+            .font(Arcade.font(max(27, min(50, size * 0.5))))
+            .foregroundStyle(ready ? .black : color)
+            .frame(width: size, height: size)
+            .background(ready ? color : .black)
+            .arcadeFrame(color, lineWidth: 4)
     }
 
     private func hand(_ h: RPSHand, player: Int, size: CGFloat) -> some View {
