@@ -99,6 +99,20 @@ final class KlondikeGame {
         }
     }
 
+    /// Cartas que se levantan al arrastrar desde aquí (vacío si no se puede).
+    func liftable(_ pile: KlondikePile) -> [KlondikeCard] {
+        guard !isOver, !isAutoCompleting, pile != .stock else { return [] }
+        return board.cards(at: pile)
+    }
+
+    /// Soltar las cartas arrastradas: prueba los destinos del más cercano al más lejano.
+    func drop(_ from: KlondikePile, on targets: [KlondikePile]) {
+        selection = nil
+        guard !isOver, !isAutoCompleting else { return }
+        for pile in targets where tryMove(from, to: pile) { return }
+        Haptics.error()
+    }
+
     private func tryMove(_ from: KlondikePile, to pile: KlondikePile) -> Bool {
         let ok: Bool
         switch pile {
@@ -224,6 +238,9 @@ struct KlondikeView: View {
 /// mismo `ZStack` con posición absoluta, así cualquier movimiento se anima solo.
 struct KlondikeTableView: View {
     let game: KlondikeGame
+    /// Cartas en el dedo y cuánto se han movido.
+    @State private var lifted: Set<Int> = []
+    @GestureState private var dragOffset: CGSize?
 
     var body: some View {
         GeometryReader { proxy in
@@ -257,7 +274,9 @@ struct KlondikeTableView: View {
                     KlondikeCardView(card: item.card, width: cardW, selected: game.isSelected(item.card))
                         .frame(width: cardW, height: cardH)
                         .position(x: item.frame.midX, y: item.frame.midY)
-                        .zIndex(item.z)
+                        .offset(lifted.contains(item.card.id) ? dragOffset ?? .zero : .zero)
+                        .zIndex(lifted.contains(item.card.id) && dragOffset != nil ? 500 + item.z : item.z)
+                        .gesture(drag(item, layout: layout))
                         .onTapGesture {
                             withAnimation(.linear(duration: 0.14)) {
                                 switch item.pile {
@@ -292,6 +311,26 @@ struct KlondikeTableView: View {
         }
     }
 
+    private func drag(_ item: KlondikeLayout.Placed, layout: KlondikeLayout) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .updating($dragOffset) { value, state, _ in state = value.translation }
+            .onChanged { value in
+                let first = abs(value.translation.width) + abs(value.translation.height) < 40
+                if lifted.isEmpty || (first && !lifted.contains(item.card.id)) {
+                    lifted = Set(game.liftable(item.pile).map(\.id))
+                    if !lifted.isEmpty { Haptics.selection() }
+                }
+            }
+            .onEnded { value in
+                defer { lifted = [] }
+                guard !lifted.isEmpty else { return }
+                let moved = item.frame.offsetBy(dx: value.translation.width, dy: value.translation.height)
+                let targets = layout.targets(near: moved)
+                guard !targets.isEmpty else { return }
+                withAnimation(.linear(duration: 0.14)) { game.drop(item.pile, on: targets) }
+            }
+    }
+
     private func slot(symbol: String?, text: String? = nil, frame: CGRect) -> some View {
         Rectangle()
             .strokeBorder(Arcade.green, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
@@ -315,6 +354,22 @@ struct KlondikeTableView: View {
 
 /// Calcula dónde va cada carta.
 struct KlondikeLayout {
+    /// Pilas que toca una carta soltada en `frame`, de la más cercana a la más lejana.
+    func targets(near frame: CGRect) -> [KlondikePile] {
+        var found: [(pile: KlondikePile, distance: CGFloat)] = []
+        if frame.minY < tableauTop - cardH * 0.3 {
+            for f in 0..<4 where foundationFrame(f).intersects(frame) {
+                found.append((.foundation(f), abs(foundationFrame(f).midX - frame.midX)))
+            }
+        } else {
+            for c in 0..<7 {
+                let distance = abs(columnFrame(c).midX - frame.midX)
+                if distance < cardW { found.append((.tableau(c, 0), distance)) }
+            }
+        }
+        return found.sorted { $0.distance < $1.distance }.map(\.pile)
+    }
+
     struct Placed {
         let card: KlondikeCard
         let pile: KlondikePile
