@@ -73,10 +73,10 @@ struct ViborasRenderer {
                 }
                 edges.addLines(corners)
                 edges.closeSubpath()
-                dots.addRect(CGRect(x: x - 2, y: y - 2, width: 4, height: 4))
+                dots.addRect(CGRect(x: x - 4, y: y - 4, width: 8, height: 8))
             }
         }
-        ctx.stroke(edges, with: .color(Retro.darkBlue), lineWidth: 4)
+        ctx.stroke(edges, with: .color(Retro.darkBlue), lineWidth: 6)
         ctx.fill(dots, with: .color(Retro.darkBlue))
     }
 

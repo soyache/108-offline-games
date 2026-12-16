@@ -108,28 +108,26 @@ struct ViborasView: View {
         RetroFullBleed { proxy, insets in
             let layout = ViborasLayout(size: proxy.size, fold: proxy.foldFrame, insets: insets)
             TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
-                Canvas { ctx, size in
-                    let dt = clock.delta(now: timeline.date, paused: !running)
-                    if dt > 0 {
-                        engine.steer = input.angle
-                        engine.boostHeld = input.boost
-                        engine.update(dt: dt)
-                        if engine.phase == .connecting && engine.time > 2.6 { engine.join() }
-                        reportIfOver()
-                    }
-                    ViborasRenderer(engine: engine, layout: layout, input: input, now: timeline.date.timeIntervalSinceReferenceDate)
-                        .drawWorld(ctx)
-                }
-            }
-            // El marcador va en otra capa, sin pixelar, para que la letra se lea nítida.
-            .overlay {
-                TimelineView(.animation(minimumInterval: nil, paused: !running)) { timeline in
+                let now = timeline.date.timeIntervalSinceReferenceDate
+                ZStack {
                     Canvas { ctx, _ in
-                        ViborasRenderer(engine: engine, layout: layout, input: input, now: timeline.date.timeIntervalSinceReferenceDate)
-                            .drawHUD(ctx)
+                        let dt = clock.delta(now: timeline.date, paused: !running)
+                        if dt > 0 {
+                            engine.steer = input.angle
+                            engine.boostHeld = input.boost
+                            engine.update(dt: dt)
+                            if engine.phase == .connecting && engine.time > 2.6 { engine.join() }
+                            reportIfOver()
+                        }
+                        ViborasRenderer(engine: engine, layout: layout, input: input, now: now).drawWorld(ctx)
                     }
+                    .pixelated(3)
+                    // El marcador va en otra capa, sin pixelar, para que la letra se lea nítida.
+                    Canvas { ctx, _ in
+                        ViborasRenderer(engine: engine, layout: layout, input: input, now: now).drawHUD(ctx)
+                    }
+                    .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
             }
             .overlay {
                 MultiTouchSurface { touches in

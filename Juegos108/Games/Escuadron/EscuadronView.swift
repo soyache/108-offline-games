@@ -152,22 +152,22 @@ struct EscuadronView: View {
         RetroFullBleed { proxy, insets in
             let layout = EscuadronLayout(size: proxy.size, fold: proxy.foldFrame, humanSeats: humanSeats, insets: insets)
             TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { timeline in
-                Canvas { ctx, size in
-                    let renderer = EscuadronRenderer(engine: engine, layout: layout, input: input)
-                    engine.setWorld(renderer.worldSize)
-                    let dt = clock.delta(now: timeline.date, paused: !session.isRunning)
-                    engine.step(dt: dt)
-                    renderer.drawWorld(ctx)
-                }
-            }
-            // Letreros y mandos en otra capa, sin pixelar, para que se lean nítidos.
-            .overlay {
-                TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { _ in
+                ZStack {
                     Canvas { ctx, _ in
+                        let renderer = EscuadronRenderer(engine: engine, layout: layout, input: input)
+                        engine.setWorld(renderer.worldSize)
+                        let dt = clock.delta(now: timeline.date, paused: !session.isRunning)
+                        engine.step(dt: dt)
+                        renderer.drawWorld(ctx)
+                    }
+                    .pixelated(3)
+                    // Letreros y mandos en otra capa, sin pixelar, para que se lean nítidos.
+                    Canvas { [date = timeline.date] ctx, _ in
+                        _ = date
                         EscuadronRenderer(engine: engine, layout: layout, input: input).drawHUD(ctx)
                     }
+                    .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
             }
             .overlay {
                 MultiTouchSurface { touches in
