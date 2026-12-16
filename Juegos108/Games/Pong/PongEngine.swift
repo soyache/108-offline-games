@@ -94,17 +94,19 @@ final class PongEngine {
             return
         }
 
-        ball.x += vel.dx * dt
-        ball.y += vel.dy * dt
+        let r = ballRadius
+        // Subpasos de menos de una pelota: ni a toda velocidad atraviesa la paleta.
+        let steps = max(1, Int((hypot(vel.dx, vel.dy) * dt / r).rounded(.up)))
+        for _ in 0..<steps {
+            ball.x += vel.dx * dt / CGFloat(steps)
+            ball.y += vel.dy * dt / CGFloat(steps)
+            if ball.y < r { ball.y = r; vel.dy = abs(vel.dy) }
+            if ball.y > W - r { ball.y = W - r; vel.dy = -abs(vel.dy) }
+            checkPaddle(0)
+            checkPaddle(1)
+        }
         trail.append(ball)
         if trail.count > 10 { trail.removeFirst() }
-
-        let r = ballRadius
-        if ball.y < r { ball.y = r; vel.dy = abs(vel.dy) }
-        if ball.y > W - r { ball.y = W - r; vel.dy = -abs(vel.dy) }
-
-        checkPaddle(0)
-        checkPaddle(1)
 
         if ball.x < -r * 2 { point(for: 1, now: now) }
         else if ball.x > L + r * 2 { point(for: 0, now: now) }
@@ -169,11 +171,7 @@ final class PongEngine {
         Haptics.thud()
         if scores[scorer] >= Self.winningScore {
             isOver = true
-            let final = scores
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(700))
-                self?.onGameOver?(scorer, final)
-            }
+            onGameOver?(scorer, scores)
             return
         }
         serveToward = 1 - scorer
@@ -281,7 +279,7 @@ final class PongEngine {
         ctx.fill(Path(CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(Arcade.yellow))
     }
 
-    /// Marcadores y avisos (van nítidos, detrás de nada que se mueva rápido).
+    /// Marcadores y avisos (van nítidos, en la capa de encima).
     func drawText(_ ctx: GraphicsContext, size: CGSize) {
         guard L > 0 else { return }
         let big = min(W * 0.28, 130)
@@ -298,8 +296,15 @@ final class PongEngine {
             let p = toScreen(CGPoint(x: L / 2, y: W / 2))
             c.translateBy(x: p.x, y: p.y)
             c.rotate(by: scoreRotation(serveToward))
-            c.arcadeText("Saque hacia \(players[serveToward].name)", size: 17, color: Arcade.yellow, at: CGPoint(x: 0, y: horizontal ? 36 : 34))
+            c.arcadeText("Saque hacia \(players[serveToward].name)", size: 17, color: Arcade.yellow, at: CGPoint(x: 0, y: 44))
         }
+    }
+
+    /// Solo para pruebas: pelota en juego a esta distancia del fondo del jugador 0, directa a su paleta.
+    func loadBall(distance: CGFloat, speed: CGFloat) {
+        serveAt = nil
+        ball = CGPoint(x: distance, y: paddle[0])
+        vel = CGVector(dx: -speed, dy: 0)
     }
 
     /// Texto orientado hacia cada jugador.
