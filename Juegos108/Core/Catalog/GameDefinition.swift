@@ -43,6 +43,15 @@ enum DuelSeating: String, Codable {
     case faceToFace
 }
 
+/// Dónde va el botón de salir durante la partida.
+enum CloseButtonPlacement {
+    /// Esquina superior izquierda (por defecto).
+    case topLeading
+    /// Donde la línea central de la cancha toca el borde (juegos a pantalla completa
+    /// cara a cara, para no tapar la esquina de ningún jugador).
+    case midline
+}
+
 /// Ficha de un juego en el catálogo. Cada juego expone UNA de estas en su `GameModule`.
 struct GameDefinition: Identifiable {
     /// Identificador estable (se usa para guardar estadísticas). No cambiarlo nunca.
@@ -62,6 +71,7 @@ struct GameDefinition: Identifiable {
     let rules: String
     /// Construye la vista del juego. Se llama una vez por ronda.
     let makeView: @MainActor (GameSession) -> AnyView
+    var closeButton: CloseButtonPlacement = .topLeading
 }
 
 /// Cada juego es un tipo que cumple este protocolo, en su propia carpeta `Games/<Nombre>/`.

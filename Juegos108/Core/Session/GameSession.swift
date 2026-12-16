@@ -44,6 +44,13 @@ final class GameSession: Identifiable {
 
     var isPlaying: Bool { outcome == nil }
 
+    /// `true` mientras la app muestra algo encima del juego (por ejemplo "¿Salir de la partida?").
+    /// Los juegos en tiempo real deben detenerse: usen `isRunning` en su `TimelineView`.
+    var isPaused = false
+
+    /// Jugando y sin pausa: lo que deben mirar los juegos en tiempo real.
+    var isRunning: Bool { isPlaying && !isPaused }
+
     /// Alterna quién empieza en cada revancha.
     var startingPlayerIndex: Int { players.isEmpty ? 0 : round % players.count }
 
@@ -77,6 +84,7 @@ final class GameSession: Identifiable {
 
     func rematch() {
         outcome = nil
+        isPaused = false
         round += 1
     }
 }

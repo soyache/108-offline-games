@@ -10,7 +10,7 @@ struct AirHockeyView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !session.isPlaying)) { timeline in
+        TimelineView(.animation(minimumInterval: nil, paused: !session.isRunning)) { timeline in
             Canvas { ctx, size in
                 engine.step(now: timeline.date, size: size)
                 engine.draw(ctx, size: size, now: timeline.date)

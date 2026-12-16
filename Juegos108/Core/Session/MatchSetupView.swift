@@ -31,20 +31,30 @@ struct MatchSetupView: View {
                 }
 
                 rules
-
-                Button {
-                    start()
-                } label: {
-                    Label("¡A jugar!", systemImage: "play.fill")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!isValid)
-                .opacity(isValid ? 1 : 0.5)
-                .frame(maxWidth: 420)
             }
             .padding(20)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            // Siempre visible, sin tener que deslizar (pantallas bajas, iPhone Duo abierto).
+            Button {
+                start()
+            } label: {
+                Label("¡A jugar!", systemImage: "play.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!isValid)
+            .opacity(isValid ? 1 : 0.5)
+            .frame(maxWidth: 420)
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background(
+                LinearGradient(colors: [Theme.backgroundBottom.opacity(0), Theme.backgroundBottom.opacity(0.95)], startPoint: .top, endPoint: .center)
+                    .ignoresSafeArea()
+            )
         }
         .background(AppBackground())
         .navigationTitle(definition.title)

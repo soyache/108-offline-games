@@ -22,21 +22,16 @@ struct GameHostView: View {
                 .zIndex(10)
             }
         }
-        .overlay(alignment: .topLeading) {
+        .overlay {
             if session.isPlaying {
-                Button {
-                    confirmExit = true
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: 36, height: 36)
-                        .background(.ultraThinMaterial, in: Circle())
+                GeometryReader { proxy in
+                    closeButton
+                        .position(closeButtonPosition(in: proxy.size))
                 }
-                .accessibilityLabel("Salir de la partida")
-                .padding(.leading, 12)
-                .padding(.top, 6)
             }
+        }
+        .onChange(of: confirmExit) { _, showing in
+            session.isPaused = showing
         }
         .animation(.spring(duration: 0.4), value: session.outcome)
         .confirmationDialog("¿Salir de la partida?", isPresented: $confirmExit, titleVisibility: .visible) {
@@ -47,6 +42,31 @@ struct GameHostView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+    }
+
+    private var closeButton: some View {
+        Button {
+            confirmExit = true
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 36, height: 36)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Salir de la partida")
+    }
+
+    private func closeButtonPosition(in size: CGSize) -> CGPoint {
+        switch session.definition.closeButton {
+        case .topLeading:
+            return CGPoint(x: 12 + 18, y: 6 + 18)
+        case .midline:
+            // La red/línea central: horizontal si la cancha es alta, vertical si es ancha.
+            return size.height >= size.width
+                ? CGPoint(x: 6 + 18, y: size.height / 2)
+                : CGPoint(x: size.width / 2, y: 6 + 18)
+        }
     }
 }
 

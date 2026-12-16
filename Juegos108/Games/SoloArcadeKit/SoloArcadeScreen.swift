@@ -110,7 +110,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
     @State private var didSwipe = false
     @Environment(\.scenePhase) private var scenePhase
 
-    private var running: Bool { session.isPlaying && !paused }
+    private var running: Bool { session.isRunning && !paused }
 
     var body: some View {
         GeometryReader { proxy in

@@ -45,12 +45,14 @@ La vista recibe un `GameSession`:
 - Al terminar: `session.finish(winner: i, scores:)`, `session.finishDraw()` o `session.finishSolo(score:)`.
   La app muestra el resultado, cuenta victorias por perfil, guarda historial y ofrece revancha
   (recrea la vista del juego con `.id(round)`).
-- El botón de salir (arriba a la izquierda) lo pone `GameHostView`; deja ~44 pt libres arriba a la izquierda.
+- El botón de salir lo pone `GameHostView`: arriba a la izquierda (deja ~44 pt libres ahí) o, con
+  `closeButton: .midline` en la definición, sobre la línea central (canchas cara a cara a pantalla completa).
 - Guarda el estado de la ronda en un objeto `@Observable` creado en el `init` de la vista raíz del juego
   (`@State private var game`), no en subvistas, para que sobreviva a doblar/desdoblar el teléfono.
 - Bots: siempre el jugador que tenga `botDifficulty != nil`; nunca bloquees el hilo principal
   (usa `Task` + `Task.sleep` para "pensar").
-- Juegos en tiempo real: `TimelineView(.animation(paused: !session.isPlaying))` + `Canvas`,
+- Juegos en tiempo real: `TimelineView(.animation(paused: !session.isRunning))` + `Canvas`
+  (`isRunning` es falso mientras se muestra "¿Salir de la partida?"; acota `dt` para no saltar al reanudar),
   con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).
 
 ## iPhone Duo (obligatorio)

@@ -12,6 +12,7 @@ enum AirHockeyModule: GameModule {
         seating: .faceToFace,
         supportsBots: true,
         rules: "Pongan el teléfono en la mesa, cada jugador en un extremo. Mueve tu paleta con el dedo en tu mitad (no puedes cruzar la línea roja) y golpea el disco hacia el arco rival. Pueden jugar los dos a la vez. Gana el primero en meter \(AirHockeyEngine.winningScore) goles.",
-        makeView: { session in AnyView(AirHockeyView(session: session)) }
+        makeView: { session in AnyView(AirHockeyView(session: session)) },
+        closeButton: .midline
     )
 }

@@ -12,6 +12,7 @@ enum PongModule: GameModule {
         seating: .faceToFace,
         supportsBots: true,
         rules: "Pongan el teléfono en la mesa, cada jugador en un extremo. Mueve tu paleta deslizando el dedo en tu mitad de la pantalla; pueden tocar los dos a la vez. Si la pelota pasa tu paleta, punto para el rival. Gana el primero en llegar a \(PongEngine.winningScore). Donde pegue la pelota en la paleta cambia el ángulo.",
-        makeView: { session in AnyView(PongView(session: session)) }
+        makeView: { session in AnyView(PongView(session: session)) },
+        closeButton: .midline
     )
 }

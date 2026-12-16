@@ -92,7 +92,7 @@ struct MiJuegoView: View {
 ## Juego en tiempo real
 
 Mira `Games/Pong/`: motor `@MainActor final class` con `step(now:size:)` y `draw(_:size:)`,
-`TimelineView(.animation(paused: !session.isPlaying))` + `Canvas`, y `MultiTouchSurface`
+`TimelineView(.animation(paused: !session.isRunning))` + `Canvas`, y `MultiTouchSurface`
 para que dos personas toquen a la vez.
 
 ## Pruebas
