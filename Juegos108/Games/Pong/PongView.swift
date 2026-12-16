@@ -1,0 +1,40 @@
+import SwiftUI
+
+struct PongView: View {
+    let session: GameSession
+    @State private var engine: PongEngine
+
+    init(session: GameSession) {
+        self.session = session
+        _engine = State(initialValue: PongEngine(players: session.players, firstServeToward: session.startingPlayerIndex))
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !session.isPlaying)) { timeline in
+            Canvas { ctx, size in
+                engine.step(now: timeline.date, size: size)
+                engine.draw(ctx, size: size)
+            }
+        }
+        .overlay {
+            MultiTouchSurface { touches in
+                engine.touches = touches
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .onAppear {
+            engine.onGameOver = { [session] winner, scores in
+                session.finish(winner: winner, scores: scores)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Cancha de ping pong")
+    }
+}
+
+#Preview {
+    let store = ProfileStore.preview()
+    let players = [store.resolve(.profile(store.profiles[0].id)), store.resolve(.bot(.medium))]
+    return GameHostView(session: GameSession(definition: PongModule.definition, players: players, store: nil))
+}

@@ -1,0 +1,82 @@
+# 108 Juegos — guía para agentes
+
+App iOS nativa (SwiftUI, sin dependencias, 100 % offline) con muchos juegos clásicos.
+Prioridad: **duelos 1 vs 1** en el mismo teléfono (o contra bot fácil/medio/difícil), luego juegos de un jugador.
+Optimizada para **iPhone Duo** (plegable) y funciona en cualquier iPhone con iOS 18+.
+
+El usuario escribe en español: textos de la UI, comentarios y mensajes en español.
+
+## Estructura
+
+```
+Juegos108/
+  App/                 Punto de entrada y pestañas (Juegos, Jugadores, Historial)
+  Core/
+    Catalog/           GameDefinition, GameModule, GameRegistry (lista de juegos), CatalogView
+    Profiles/          Profile, ProfileStore (JSON local), editor, estadísticas, historial
+    Session/           GameSession (partida en curso), MatchSetupView (quién vs quién), GameHostView
+    Duo/               FoldSupport: pliegue del iPhone Duo (FoldAwareSplit, proxy.foldFrame)
+    Input/             MultiTouchSurface (varios dedos a la vez)
+    UI/                Theme, Haptics, PlayerAvatar, DuelHUD
+  Games/<Juego>/       Un juego = una carpeta autocontenida
+Juegos108Tests/        Swift Testing (motores y store)
+docs/GAME_TEMPLATE.md  Plantilla para un juego nuevo
+```
+
+El proyecto usa **carpetas sincronizadas** de Xcode 16+: cualquier archivo nuevo dentro de
+`Juegos108/` o `Juegos108Tests/` entra al target solo. **No edites `project.pbxproj`** para agregar archivos.
+
+## Cómo agregar un juego (trabajo en paralelo sin conflictos)
+
+1. Crea `Juegos108/Games/<Nombre>/` y pon ahí TODO lo del juego (módulo, vista, motor, bot).
+   Prefija los tipos con el nombre del juego (`PongEngine`, `DartsAI`…) para no chocar con otros.
+2. Declara `enum <Nombre>Module: GameModule` con su `GameDefinition` (ver `docs/GAME_TEMPLATE.md`).
+   El `id` es permanente: con él se guardan las estadísticas.
+3. Añade UNA línea en `Core/Catalog/GameRegistry.swift`, en orden alfabético dentro de `duels` o `solo`.
+   Es el único archivo compartido que debe tocar un juego nuevo.
+4. Agrega pruebas del motor/bot en `Juegos108Tests/<Nombre>Tests.swift`.
+5. No modifiques `Core/` salvo que sea necesario para todos; si lo haces, que sea aditivo y compatible.
+
+## Contrato de un juego
+
+La vista recibe un `GameSession`:
+- `session.players` — `[Player]` con `name`, `color`, `isBot`, `botDifficulty`.
+- `session.startingPlayerIndex` — quién empieza (alterna en cada revancha).
+- Al terminar: `session.finish(winner: i, scores:)`, `session.finishDraw()` o `session.finishSolo(score:)`.
+  La app muestra el resultado, cuenta victorias por perfil, guarda historial y ofrece revancha
+  (recrea la vista del juego con `.id(round)`).
+- El botón de salir (arriba a la izquierda) lo pone `GameHostView`; deja ~44 pt libres arriba a la izquierda.
+- Guarda el estado de la ronda en un objeto `@Observable` creado en el `init` de la vista raíz del juego
+  (`@State private var game`), no en subvistas, para que sobreviva a doblar/desdoblar el teléfono.
+- Bots: siempre el jugador que tenga `botDifficulty != nil`; nunca bloquees el hilo principal
+  (usa `Task` + `Task.sleep` para "pensar").
+- Juegos en tiempo real: `TimelineView(.animation(paused: !session.isPlaying))` + `Canvas`,
+  con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).
+
+## iPhone Duo (obligatorio)
+
+Fuente: "Preparing your app for iPhone Duo" (Apple, iOS 27.1 SDK / Xcode 27.1). El skill de Apple se
+exporta con `xcrun agent skills export`.
+- Nunca uses `UIScreen.main.bounds`, `UIDevice.current.orientation`, `userInterfaceIdiom`, ni tamaños
+  fijos de iPhone. Calcula todo con el tamaño del contenedor (`GeometryReader`).
+- Pantalla exterior compacta, interior grande; el pliegue es un `ReservedRegion` de tipo `.division`
+  (activo solo medio doblado). Usa `FoldAwareSplit { tablero } secondary: { marcador }` para juegos
+  por turnos, o `proxy.foldFrame` en juegos a pantalla completa para no poner controles encima.
+- Las cámaras son `.occlusion` (`proxy.occludedFrames`); respeta el safe area en HUD y controles.
+- La app soporta todas las orientaciones y tamaños. Prueba: cerrado, abierto, libro, laptop, tienda.
+- APIs de 27.1 van detrás de `if #available(iOS 27.1, *)`.
+
+## Estilo
+
+- Visual clásico y pulido: fondo `AppBackground`, colores de `PlayerColor`, `Theme.titleFont`,
+  `Haptics` en cada acción importante, animaciones cortas con `.spring`.
+- Sin assets externos ni red: todo se dibuja con SwiftUI/Canvas o SF Symbols.
+- Swift 5 mode, iOS 18 mínimo. Código y UI en español.
+
+## Compilar
+
+```
+xcodebuild -project Juegos108.xcodeproj -scheme Juegos108 -destination 'generic/platform=iOS Simulator' build
+xcodebuild -project Juegos108.xcodeproj -scheme Juegos108 -destination 'platform=iOS Simulator,name=<iPhone Duo o cualquier iPhone>' test
+```
+Requiere Xcode 27.1+ (por las APIs del iPhone Duo).

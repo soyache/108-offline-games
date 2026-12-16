@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// Duelo (2 jugadores, uno puede ser bot) o un solo jugador.
+enum GameMode: String, Codable, CaseIterable {
+    case duel
+    case solo
+
+    var title: String {
+        switch self {
+        case .duel: "Duelos"
+        case .solo: "Un jugador"
+        }
+    }
+
+    var playerCount: Int {
+        switch self {
+        case .duel: 2
+        case .solo: 1
+        }
+    }
+}
+
+enum GameCategory: String, Codable, CaseIterable {
+    case board, arcade, sports, puzzle, cards, classic
+
+    var title: String {
+        switch self {
+        case .board: "Mesa"
+        case .arcade: "Arcade"
+        case .sports: "Deportes"
+        case .puzzle: "Puzzle"
+        case .cards: "Cartas"
+        case .classic: "Clásico"
+        }
+    }
+}
+
+/// Cómo se reparten los jugadores alrededor del teléfono en un duelo.
+enum DuelSeating: String, Codable {
+    /// Se turnan el mismo teléfono (Gato, Dardos).
+    case turns
+    /// Juegan a la vez, cada uno en un extremo de la pantalla (Pong).
+    case faceToFace
+}
+
+/// Ficha de un juego en el catálogo. Cada juego expone UNA de estas en su `GameModule`.
+struct GameDefinition: Identifiable {
+    /// Identificador estable (se usa para guardar estadísticas). No cambiarlo nunca.
+    let id: String
+    let title: String
+    let tagline: String
+    /// SF Symbol para la tarjeta.
+    let symbol: String
+    /// Degradado de la tarjeta (2 colores).
+    let colors: [Color]
+    let mode: GameMode
+    let category: GameCategory
+    var seating: DuelSeating = .turns
+    /// Si se puede jugar contra la computadora (fácil, medio, difícil).
+    let supportsBots: Bool
+    /// Reglas cortas que se muestran antes de jugar.
+    let rules: String
+    /// Construye la vista del juego. Se llama una vez por ronda.
+    let makeView: @MainActor (GameSession) -> AnyView
+}
+
+/// Cada juego es un tipo que cumple este protocolo, en su propia carpeta `Games/<Nombre>/`.
+protocol GameModule {
+    static var definition: GameDefinition { get }
+}

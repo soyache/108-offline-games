@@ -1,0 +1,216 @@
+import Foundation
+import Observation
+
+/// Una partida terminada, para el historial y el cara a cara.
+struct MatchRecord: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    var gameID: String
+    var date: Date = .now
+    var participants: [Participant]
+    /// Nombres en el momento de jugar (por si luego se borra o renombra el perfil).
+    var names: [String]
+    var colors: [PlayerColor]
+    /// `nil` = empate. En juegos de un jugador es 0 si se registró puntuación.
+    var winnerIndex: Int?
+    var scores: [Int]?
+}
+
+/// Guarda perfiles, estadísticas e historial en un JSON local. 100% offline.
+@MainActor
+@Observable
+final class ProfileStore {
+    private(set) var profiles: [Profile] = []
+    private(set) var history: [MatchRecord] = []
+    /// Última selección de jugadores por modo de juego, para no repetir la configuración.
+    private(set) var lastParticipants: [String: [Participant]] = [:]
+
+    private let fileURL: URL?
+    private static let historyLimit = 1000
+
+    private struct Snapshot: Codable {
+        var profiles: [Profile]
+        var history: [MatchRecord]
+        var lastParticipants: [String: [Participant]]?
+    }
+
+    /// - Parameter fileURL: `nil` = solo en memoria (previews y tests).
+    init(fileURL: URL? = ProfileStore.defaultURL) {
+        self.fileURL = fileURL
+        load()
+    }
+
+    static var defaultURL: URL? {
+        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("juegos108-store.json")
+    }
+
+    static func preview() -> ProfileStore {
+        let store = ProfileStore(fileURL: nil)
+        store.addProfile(name: "Matt", color: .azul, emoji: "😎")
+        store.addProfile(name: "Pedro", color: .rojo, emoji: "")
+        store.addProfile(name: "Ana", color: .morado, emoji: "🦄")
+        return store
+    }
+
+    // MARK: Perfiles
+
+    func profile(_ id: UUID) -> Profile? { profiles.first { $0.id == id } }
+
+    @discardableResult
+    func addProfile(name: String, color: PlayerColor, emoji: String = "") -> Profile {
+        let profile = Profile(name: name.trimmingCharacters(in: .whitespacesAndNewlines), color: color, emoji: emoji)
+        profiles.append(profile)
+        save()
+        return profile
+    }
+
+    func updateProfile(_ profile: Profile) {
+        guard let i = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+        profiles[i] = profile
+        save()
+    }
+
+    func deleteProfile(_ id: UUID) {
+        profiles.removeAll { $0.id == id }
+        for key in lastParticipants.keys {
+            lastParticipants[key]?.removeAll { $0.profileID == id }
+        }
+        save()
+    }
+
+    func resetStats(for id: UUID) {
+        guard let i = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[i].stats = [:]
+        save()
+    }
+
+    /// Color libre sugerido para un perfil nuevo.
+    func suggestedColor() -> PlayerColor {
+        let used = Set(profiles.map(\.color))
+        return PlayerColor.allCases.first { !used.contains($0) } ?? PlayerColor.allCases.randomElement()!
+    }
+
+    // MARK: Participantes
+
+    /// Convierte un `Participant` en `Player` listo para jugar.
+    func resolve(_ participant: Participant) -> Player {
+        switch participant {
+        case .profile(let id):
+            if let p = profile(id) {
+                return Player(id: id.uuidString, name: p.name, colorChoice: p.color, emoji: p.emoji, participant: participant)
+            }
+            return Player(id: id.uuidString, name: "Jugador", colorChoice: .blanco, emoji: "", participant: participant)
+        case .bot(let difficulty):
+            return Player(id: "bot-\(difficulty.rawValue)", name: difficulty.botName, colorChoice: difficulty.playerColor, emoji: "", participant: participant)
+        case .guest(let n):
+            let colors: [PlayerColor] = [.cian, .rosa, .lima, .naranja]
+            return Player(id: "guest-\(n)", name: "Invitado \(n)", colorChoice: colors[(n - 1) % colors.count], emoji: "", participant: participant)
+        }
+    }
+
+    func rememberParticipants(_ participants: [Participant], for key: String) {
+        lastParticipants[key] = participants
+        save()
+    }
+
+    // MARK: Resultados
+
+    /// Registra un duelo (o partida de N jugadores). `winnerIndex == nil` es empate.
+    func recordMatch(gameID: String, players: [Player], winnerIndex: Int?, scores: [Int]? = nil) {
+        for (index, player) in players.enumerated() {
+            guard let id = player.participant.profileID,
+                  let i = profiles.firstIndex(where: { $0.id == id }) else { continue }
+            var stats = profiles[i].stats(for: gameID)
+            stats.plays += 1
+            if let winnerIndex {
+                if winnerIndex == index { stats.wins += 1 } else { stats.losses += 1 }
+            } else {
+                stats.draws += 1
+            }
+            profiles[i].stats[gameID] = stats
+        }
+        appendHistory(gameID: gameID, players: players, winnerIndex: winnerIndex, scores: scores)
+    }
+
+    /// Registra una partida de un jugador. Devuelve `true` si es récord nuevo.
+    @discardableResult
+    func recordSolo(gameID: String, player: Player, score: Int, higherIsBetter: Bool = true) -> Bool {
+        var isRecord = false
+        if let id = player.participant.profileID, let i = profiles.firstIndex(where: { $0.id == id }) {
+            var stats = profiles[i].stats(for: gameID)
+            stats.plays += 1
+            if let best = stats.bestScore {
+                isRecord = higherIsBetter ? score > best : score < best
+            } else {
+                isRecord = true
+            }
+            if isRecord { stats.bestScore = score }
+            profiles[i].stats[gameID] = stats
+        }
+        appendHistory(gameID: gameID, players: [player], winnerIndex: 0, scores: [score])
+        return isRecord
+    }
+
+    private func appendHistory(gameID: String, players: [Player], winnerIndex: Int?, scores: [Int]?) {
+        let record = MatchRecord(
+            gameID: gameID,
+            participants: players.map(\.participant),
+            names: players.map(\.name),
+            colors: players.map(\.colorChoice),
+            winnerIndex: winnerIndex,
+            scores: scores
+        )
+        history.insert(record, at: 0)
+        if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
+        save()
+    }
+
+    func clearHistory() {
+        history.removeAll()
+        save()
+    }
+
+    /// Récord cara a cara entre dos perfiles (opcionalmente en un juego).
+    func headToHead(_ a: UUID, _ b: UUID, gameID: String? = nil) -> (aWins: Int, bWins: Int, draws: Int) {
+        var result = (aWins: 0, bWins: 0, draws: 0)
+        for match in history where gameID == nil || match.gameID == gameID {
+            let ids = match.participants.map(\.profileID)
+            guard let ia = ids.firstIndex(of: a), let ib = ids.firstIndex(of: b) else { continue }
+            if let winner = match.winnerIndex {
+                if winner == ia { result.aWins += 1 } else if winner == ib { result.bWins += 1 }
+            } else {
+                result.draws += 1
+            }
+        }
+        return result
+    }
+
+    // MARK: Persistencia
+
+    private func load() {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return }
+        do {
+            let snapshot = try JSONDecoder().decode(Snapshot.self, from: data)
+            profiles = snapshot.profiles
+            history = snapshot.history
+            lastParticipants = snapshot.lastParticipants ?? [:]
+        } catch {
+            // Si el archivo está dañado, se guarda una copia para no perder datos y se empieza de cero.
+            let backup = fileURL.deletingPathExtension().appendingPathExtension("corrupt.json")
+            try? FileManager.default.removeItem(at: backup)
+            try? FileManager.default.copyItem(at: fileURL, to: backup)
+        }
+    }
+
+    private func save() {
+        guard let fileURL else { return }
+        let snapshot = Snapshot(profiles: profiles, history: history, lastParticipants: lastParticipants)
+        do {
+            let data = try JSONEncoder().encode(snapshot)
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            assertionFailure("No se pudo guardar: \(error)")
+        }
+    }
+}
