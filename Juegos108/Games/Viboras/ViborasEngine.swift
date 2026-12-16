@@ -61,6 +61,17 @@ final class ViborasSnake {
     var aggression: Double
     var thinkTimer: Double = 0
     var wander: Double
+    /// Lugar de la arena al que va viajando, y hasta cuándo.
+    var goal: CGPoint?
+    var goalUntil: Double = 0
+    /// A quién ataca y hasta cuándo; después descansa hasta `huntRest`.
+    var huntID: Int?
+    var huntUntil: Double = 0
+    var huntRest: Double = 0
+    /// Lo girado hacia un mismo lado (radianes, se olvida de a poco). Sirve para notar que da vueltas.
+    var spin: Double = 0
+    /// Hasta cuándo sigue derecho a su destino, sin comida ni ataques, para salir de una vuelta.
+    var breakUntil: Double = 0
     var dropTimer: Double = 0
 
     // Calculado en cada cuadro
@@ -79,7 +90,7 @@ final class ViborasSnake {
         self.bestMass = mass
         self.skill = skill
         self.aggression = aggression
-        self.wander = angle
+        self.wander = 0
         // Cola inicial recta detrás de la cabeza.
         let back = CGPoint(x: -cos(angle), y: -sin(angle))
         let len = Self.bodyLength(mass: mass)
@@ -91,6 +102,8 @@ final class ViborasSnake {
     static func radius(mass: Double) -> CGFloat { CGFloat(8 + min(17, mass.squareRoot() * 0.75)) }
     static func bodyLength(mass: Double) -> CGFloat { CGFloat(40 + mass * 3.1) }
 
+    /// Radianes por segundo: las grandes giran más despacio.
+    var turnRate: Double { 3.4 / (1 + mass / 1100) + 1.2 }
     var radius: CGFloat { Self.radius(mass: mass) }
     var bodyLength: CGFloat { Self.bodyLength(mass: mass) }
     /// Lo que se muestra como "longitud" en la tabla.
@@ -284,11 +297,12 @@ final class ViborasEngine {
     }
 
     private func move(_ s: ViborasSnake, dt: Double) {
-        let turnRate = 3.4 / (1 + s.mass / 1100) + 1.2
         var diff = s.targetAngle - s.angle
         diff = atan2(sin(diff), cos(diff))
-        let maxTurn = turnRate * dt
-        s.angle += max(-maxTurn, min(maxTurn, diff))
+        let maxTurn = s.turnRate * dt
+        let turn = max(-maxTurn, min(maxTurn, diff))
+        s.angle += turn
+        s.spin = s.spin * (1 - 0.08 * dt) + turn
 
         if s.boosting && s.mass <= 12 { s.boosting = false }
         let speed = s.boosting ? Self.boostSpeed : Self.normalSpeed
@@ -612,19 +626,25 @@ final class ViborasEngine {
         var desired: Double
         var wantBoost = false
 
-        // 1. Objetivo: borde > ataque > comida > pasear.
+        // Una vuelta y media es una jugada (encerrar a otra); más que eso es quedarse atrapado: se va a otro lado.
+        if abs(s.spin) > 3 * .pi { leaveCircle(s) }
+        let goal = currentGoal(for: s)
+
+        // 1. Objetivo: borde > salir de una vuelta > ataque > comida > viajar.
         if distCenter > Self.arenaRadius - 260 - r * 3 {
             desired = atan2(-Double(h.y), -Double(h.x)) + Double.random(in: -0.5...0.5, using: &rng)
+        } else if time < s.breakUntil {
+            desired = atan2(Double(goal.y - h.y), Double(goal.x - h.x))
         } else if let prey = attackTarget(for: s) {
             let lead = CGFloat(60 + r * 4)
             let aim = CGPoint(x: prey.head.x + CGFloat(cos(prey.angle)) * lead, y: prey.head.y + CGFloat(sin(prey.angle)) * lead)
             desired = atan2(Double(aim.y - h.y), Double(aim.x - h.x))
             wantBoost = s.mass > 40 && hypot(aim.x - h.x, aim.y - h.y) < 260
-        } else if let target = bestFood(for: s) {
+        } else if let target = bestFood(for: s, goal: goal) {
             desired = atan2(Double(target.y - h.y), Double(target.x - h.x))
         } else {
-            s.wander += Double.random(in: -0.7...0.7, using: &rng)
-            desired = s.wander
+            s.wander = max(-0.6, min(0.6, s.wander + Double.random(in: -0.25...0.25, using: &rng)))
+            desired = atan2(Double(goal.y - h.y), Double(goal.x - h.x)) + s.wander
         }
 
         // 2. Evitar cuerpos: prueba varios rumbos y elige el más libre cerca del deseado.
@@ -657,11 +677,50 @@ final class ViborasEngine {
         s.boosting = wantBoost
     }
 
+    /// Cada bot viaja por la arena hacia un destino y lo cambia al llegar o al rato.
+    private func currentGoal(for s: ViborasSnake) -> CGPoint {
+        if let goal = s.goal, time < s.goalUntil, hypot(goal.x - s.head.x, goal.y - s.head.y) > 160 { return goal }
+        return travel(s, heading: s.angle + Double.random(in: -1.3...1.3, using: &rng))
+    }
+
+    @discardableResult
+    private func travel(_ s: ViborasSnake, heading: Double) -> CGPoint {
+        let far = CGFloat.random(in: 700...1500, using: &rng)
+        var p = CGPoint(x: s.head.x + CGFloat(cos(heading)) * far, y: s.head.y + CGFloat(sin(heading)) * far)
+        // Lejos del borde: lo que se sale se trae hacia adentro.
+        let limit = Self.arenaRadius - 500, d = hypot(p.x, p.y)
+        if d > limit { p = CGPoint(x: p.x / d * limit * 0.8, y: p.y / d * limit * 0.8) }
+        s.goal = p
+        s.goalUntil = time + Double.random(in: 8...16, using: &rng)
+        return p
+    }
+
+    /// Deja de girar: sale hacia el lado contrario de la vuelta y descansa de atacar.
+    private func leaveCircle(_ s: ViborasSnake) {
+        travel(s, heading: s.angle - (s.spin > 0 ? 1 : -1) * Double.random(in: 0.1...0.9, using: &rng))
+        s.spin = 0
+        s.breakUntil = time + Double.random(in: 1.2...2.2, using: &rng)
+        endHunt(s)
+    }
+
+    private func endHunt(_ s: ViborasSnake) {
+        s.huntID = nil
+        s.huntRest = time + Double.random(in: 4...9, using: &rng)
+    }
+
+    /// Ataques cortos: unos segundos tras la misma presa y luego a otra cosa.
     private func attackTarget(for s: ViborasSnake) -> ViborasSnake? {
-        guard s.aggression > 0.35, s.mass > 30 else { return nil }
+        guard s.aggression > 0.35, s.mass > 30, time >= s.huntRest else { return nil }
+        if let id = s.huntID {
+            if time < s.huntUntil, let prey = snakes.first(where: { $0.id == id && $0.alive }),
+               hypot(prey.head.x - s.head.x, prey.head.y - s.head.y) < 460 { return prey }
+            endHunt(s)
+            return nil
+        }
         var best: ViborasSnake?
         var bestD: CGFloat = 340
-        for o in snakes where o.alive && o !== s && !o.isGhost {
+        // Si la otra ya viene por ella, no la persigue: las dos se quedarían girando.
+        for o in snakes where o.alive && o !== s && !o.isGhost && o.huntID != s.id {
             let d = hypot(o.head.x - s.head.x, o.head.y - s.head.y)
             // Va por los que son más chicos o parecidos.
             if d < bestD && o.mass < s.mass * 1.3 {
@@ -669,21 +728,35 @@ final class ViborasEngine {
                 best = o
             }
         }
+        if let best {
+            s.huntID = best.id
+            s.huntUntil = time + Double.random(in: 2.5...4.5, using: &rng)
+        }
         return best
     }
 
-    private func bestFood(for s: ViborasSnake) -> CGPoint? {
+    private func bestFood(for s: ViborasSnake, goal: CGPoint) -> CGPoint? {
         var best: CGPoint?
         var bestScore: CGFloat = 0
         let range: CGFloat = 320
         let h = s.head
+        let cx = CGFloat(cos(s.angle)), cy = CGFloat(sin(s.angle))
+        let gd = max(1, hypot(goal.x - h.x, goal.y - h.y))
+        let gx = (goal.x - h.x) / gd, gy = (goal.y - h.y) / gd
+        // Lo que queda dentro de su círculo de giro no lo alcanza nunca: solo le daría vueltas.
+        let turn = Self.normalSpeed / CGFloat(s.turnRate) * 1.4
         for f in food {
             let dx = f.pos.x - h.x, dy = f.pos.y - h.y
             if abs(dx) > range || abs(dy) > range { continue }
             let d = max(20, hypot(dx, dy))
-            // Prefiere lo que tiene enfrente.
-            let ahead = (dx * CGFloat(cos(s.angle)) + dy * CGFloat(sin(s.angle))) / d
-            let score = CGFloat(f.value) / d * (1.4 + ahead)
+            let forward = dx * cx + dy * cy
+            let ahead = forward / d
+            // No da media vuelta por un bocado; por los restos de otra víbora, sí.
+            if ahead < (f.isDrop ? -0.5 : 0.1) { continue }
+            let side = abs(dx * cy - dy * cx)
+            if hypot(forward, side - turn) < turn - s.radius * 0.5 { continue }
+            let onTheWay = (dx * gx + dy * gy) / d
+            let score = CGFloat(f.value) / (d + 40) * (1.4 + ahead + onTheWay * 0.6)
             if score > bestScore { bestScore = score; best = f.pos }
         }
         return best
