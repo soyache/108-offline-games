@@ -13,7 +13,7 @@ struct ViborasRenderer {
     private var world: CGRect { layout.world }
     private var hud: CGRect { layout.hud }
     private var scale: CGFloat {
-        engine.cameraZoom * min(world.width, world.height) / 640
+        engine.cameraZoom * min(world.width, world.height) / 560
     }
 
     func toScreen(_ p: CGPoint) -> CGPoint {
@@ -201,19 +201,19 @@ struct ViborasRenderer {
         for s in engine.snakes where s.alive && v.contains(s.head) {
             let p = toScreen(s.head)
             let y = p.y - s.radius * scale * 1.2 - 12
-            c.draw(text(s.isPlayer ? "Tú" : s.name, 10, s.isPlayer ? Retro.yellow : .white), at: CGPoint(x: p.x, y: y))
+            c.draw(text(s.isPlayer ? "Tú" : s.name, 13, s.isPlayer ? Retro.yellow : .white), at: CGPoint(x: p.x, y: y))
         }
     }
 
-    private var leaderboardWidth: CGFloat { min(178, max(140, hud.width * 0.38)) }
+    private var leaderboardWidth: CGFloat { min(230, max(170, hud.width * 0.36)) }
 
     private func drawStatusPill(_ ctx: GraphicsContext) {
         let pingColor: Color = engine.ping < 60 ? Retro.green : (engine.ping < 90 ? Retro.yellow : Retro.red)
         let blink = Int(now * 2) % 2 == 0
         let online = engine.phase == .connecting
-            ? text("Conectando", 10, Retro.yellow)
-            : text("● ", 10, blink ? Retro.green : Retro.darkGreen) + text("En línea", 10, .white)
-        let line = online + text("  \(engine.aliveCount) jug  ", 10, Retro.cyan) + text("\(engine.ping)ms", 10, pingColor)
+            ? text("Conectando", 13, Retro.yellow)
+            : text("● ", 13, blink ? Retro.green : Retro.darkGreen) + text("En línea", 13, .white)
+        let line = online + text("  \(engine.aliveCount) jug  ", 13, Retro.cyan) + text("\(engine.ping)ms", 13, pingColor)
         let resolved = ctx.resolve(line)
         let sz = resolved.measure(in: CGSize(width: 400, height: 40))
         let maxX = hud.maxX - leaderboardWidth - 20
@@ -226,14 +226,15 @@ struct ViborasRenderer {
 
     private func drawLeaderboard(_ ctx: GraphicsContext) {
         let rows = engine.leaderboard
-        let rowH: CGFloat = hud.height < 420 ? 13 : 15
-        let shown = hud.height < 360 ? Array(rows.prefix(5)) : rows
-        let you = rows.contains(where: \.isPlayer) ? nil : engine.player.flatMap { p in p.alive ? p : nil }
+        let rowH: CGFloat = 18
+        // En pantallas bajas, solo los primeros: lo importante es ver la arena.
+        let shown = Array(rows.prefix(hud.height < 620 ? 5 : 10))
+        let you = shown.contains(where: \.isPlayer) ? nil : engine.player.flatMap { p in p.alive ? p : nil }
         let width = leaderboardWidth
         let height = 28 + CGFloat(shown.count) * rowH + (you != nil ? rowH + 6 : 0) + 6
         let rect = CGRect(x: hud.maxX - width - 10, y: hud.minY + 10, width: width, height: height)
         Retro.panel(ctx, rect, border: Retro.blue)
-        ctx.draw(text("Clasificación", 11, Retro.yellow), at: CGPoint(x: rect.minX + 10, y: rect.minY + 14), anchor: .leading)
+        ctx.draw(text("Clasificación", 13, Retro.yellow), at: CGPoint(x: rect.minX + 10, y: rect.minY + 14), anchor: .leading)
         var y = rect.minY + 30 + rowH / 2
         for row in shown {
             drawRow(ctx, rank: row.rank, name: row.name, score: row.score, color: row.color, highlight: row.isPlayer, y: y, rect: rect, rowH: rowH)
@@ -250,34 +251,34 @@ struct ViborasRenderer {
         if highlight {
             ctx.fill(Path(CGRect(x: rect.minX + 4, y: y - rowH / 2, width: rect.width - 8, height: rowH)), with: .color(Retro.yellow))
         }
-        ctx.draw(text("\(rank)", 10, highlight ? .black : Retro.cyan), at: CGPoint(x: rect.minX + 22, y: y), anchor: .trailing)
-        ctx.fill(Path(CGRect(x: rect.minX + 27, y: y - 3, width: 6, height: 6)), with: .color(highlight ? .black : color))
+        ctx.draw(text("\(rank)", 13, highlight ? .black : Retro.cyan), at: CGPoint(x: rect.minX + 26, y: y), anchor: .trailing)
+        ctx.fill(Path(CGRect(x: rect.minX + 31, y: y - 4, width: 8, height: 8)), with: .color(highlight ? .black : color))
         var clip = ctx
-        clip.clip(to: Path(CGRect(x: rect.minX + 37, y: y - 8, width: rect.width - 84, height: 16)))
-        clip.draw(text(name, 10, ink), at: CGPoint(x: rect.minX + 37, y: y), anchor: .leading)
-        ctx.draw(text("\(score)", 10, ink), at: CGPoint(x: rect.maxX - 9, y: y), anchor: .trailing)
+        clip.clip(to: Path(CGRect(x: rect.minX + 44, y: y - 9, width: rect.width - 98, height: 18)))
+        clip.draw(text(name, 13, ink), at: CGPoint(x: rect.minX + 44, y: y), anchor: .leading)
+        ctx.draw(text("\(score)", 13, ink), at: CGPoint(x: rect.maxX - 9, y: y), anchor: .trailing)
     }
 
     private func drawScore(_ ctx: GraphicsContext) {
         guard let p = engine.player else { return }
         let origin = CGPoint(x: hud.minX + 14, y: hud.minY + 56)
-        ctx.draw(text("Longitud", 10, Retro.cyan), at: origin, anchor: .topLeading)
+        ctx.draw(text("Longitud", 13, Retro.cyan), at: origin, anchor: .topLeading)
         let value = p.alive ? p.score : engine.finalScore
-        ctx.draw(text("\(value)", 30, Retro.red), at: CGPoint(x: origin.x + 2, y: origin.y + 14), anchor: .topLeading)
-        ctx.draw(text("\(value)", 30, Retro.yellow), at: CGPoint(x: origin.x, y: origin.y + 12), anchor: .topLeading)
-        let rank = text("Puesto ", 10, Retro.cyan) + text("#\(engine.playerRank)", 10, Retro.yellow) + text(" de \(engine.aliveCount)  \(p.kills) elim", 10, Retro.cyan)
-        ctx.draw(rank, at: CGPoint(x: origin.x, y: origin.y + 50), anchor: .topLeading)
+        ctx.draw(text("\(value)", 30, Retro.red), at: CGPoint(x: origin.x + 2, y: origin.y + 18), anchor: .topLeading)
+        ctx.draw(text("\(value)", 30, Retro.yellow), at: CGPoint(x: origin.x, y: origin.y + 16), anchor: .topLeading)
+        let rank = text("Puesto ", 13, Retro.cyan) + text("#\(engine.playerRank)", 13, Retro.yellow) + text(" de \(engine.aliveCount)  \(p.kills) elim", 13, Retro.cyan)
+        ctx.draw(rank, at: CGPoint(x: origin.x, y: origin.y + 54), anchor: .topLeading)
     }
 
     private func drawFeed(_ ctx: GraphicsContext) {
-        var y = hud.minY + (engine.player == nil ? 56 : 128)
+        var y = hud.minY + (engine.player == nil ? 56 : 136)
         let maxWidth = max(120, hud.width - leaderboardWidth - 40)
         for item in engine.feed {
             let age = engine.time - item.time
             if age > 6 && Int(now * 8) % 2 == 0 { continue }
             let color: Color = item.kind == 1 ? Retro.yellow : (item.kind == 2 ? Retro.cyan : .white)
             let icon = item.kind == 2 ? "+ " : "» "
-            let resolved = ctx.resolve(text(icon + item.text, 10, color))
+            let resolved = ctx.resolve(text(icon + item.text, 13, color))
             let sz = resolved.measure(in: CGSize(width: maxWidth, height: 40))
             let rect = CGRect(x: hud.minX + 10, y: y, width: sz.width + 14, height: sz.height + 8)
             Retro.panel(ctx, rect, border: item.kind == 1 ? Retro.yellow : Retro.darkBlue)
@@ -291,7 +292,7 @@ struct ViborasRenderer {
         let r = layout.minimapRadius
         let disk = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
         ctx.fill(disk, with: .color(.black))
-        ctx.stroke(disk, with: .color(Retro.red), lineWidth: 2)
+        ctx.stroke(disk, with: .color(Retro.red), lineWidth: 3)
         let k = r / ViborasEngine.arenaRadius
         for s in engine.snakes where s.alive && !s.isPlayer && s.mass > 60 {
             let d = min(5, 2 + CGFloat(s.mass) / 200)
@@ -317,7 +318,7 @@ struct ViborasRenderer {
         ctx.fill(Path(face), with: .color(on ? Retro.yellow : Retro.orange))
         ctx.draw(Text(Image(systemName: "bolt.fill")).font(.system(size: r * 0.62, weight: .black)).foregroundColor(.black),
                  at: CGPoint(x: face.midX, y: face.midY - r * 0.12))
-        ctx.draw(text("Turbo", 10, .black), at: CGPoint(x: face.midX, y: face.maxY - 11))
+        ctx.draw(text("Turbo", 13, .black), at: CGPoint(x: face.midX, y: face.maxY - 11))
     }
 
     private func drawJoystick(_ ctx: GraphicsContext) {
@@ -326,7 +327,7 @@ struct ViborasRenderer {
                 let c = CGPoint(x: pad.minX + pad.width * 0.32, y: pad.midY)
                 let r = min(pad.height * 0.32, 70)
                 ctx.stroke(Path(CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Retro.blue), lineWidth: 3)
-                ctx.draw(text("Desliza para girar", 11, Retro.cyan), at: c)
+                ctx.draw(text("Desliza para girar", 13, Retro.cyan), at: c)
             }
             return
         }
@@ -352,10 +353,10 @@ struct ViborasRenderer {
             ctx.fill(Path(b), with: .color(k < lit ? Retro.yellow : Retro.darkGray))
         }
         let line1 = t < 0.9 ? "Buscando sala..." : (t < 1.8 ? "Conectando a \(engine.server)..." : "Entrando a la partida...")
-        ctx.draw(text(line1, 14, .white), at: CGPoint(x: c.x, y: card.minY + 76))
+        ctx.draw(text(line1, 13, .white), at: CGPoint(x: c.x, y: card.minY + 76))
         let found = min(engine.aliveCount + 1, 4 + Int(t * 9))
-        ctx.draw(text("Sala #\(engine.roomNumber)  \(found)/\(engine.aliveCount + 1) jugadores", 10, Retro.cyan), at: CGPoint(x: c.x, y: card.minY + 104))
-        ctx.draw(text("Ping \(engine.ping) ms", 10, Retro.green), at: CGPoint(x: c.x, y: card.minY + 128))
+        ctx.draw(text("Sala #\(engine.roomNumber)  \(found)/\(engine.aliveCount + 1) jugadores", 13, Retro.cyan), at: CGPoint(x: c.x, y: card.minY + 104))
+        ctx.draw(text("Ping \(engine.ping) ms", 13, Retro.green), at: CGPoint(x: c.x, y: card.minY + 128))
     }
 
     private func drawDeath(_ ctx: GraphicsContext) {
@@ -366,11 +367,11 @@ struct ViborasRenderer {
         }
         let center = CGPoint(x: hud.midX, y: hud.midY)
         let title = engine.killerName.map { "Te eliminó \($0)" } ?? "Chocaste con el borde"
-        let resolved = ctx.resolve(text(title, 16, Retro.yellow))
+        let resolved = ctx.resolve(text(title, 17, Retro.yellow))
         let sz = resolved.measure(in: CGSize(width: hud.width - 40, height: 60))
         let card = CGRect(x: center.x - max(sz.width, 220) / 2 - 16, y: center.y - 44, width: max(sz.width, 220) + 32, height: 88)
         Retro.panel(ctx, card, border: Retro.red, lineWidth: 3)
         ctx.draw(resolved, at: CGPoint(x: center.x, y: center.y - 14))
-        ctx.draw(text("Máx \(engine.finalScore)  ·  Puesto #\(engine.finalRank)", 11, Retro.cyan), at: CGPoint(x: center.x, y: center.y + 16))
+        ctx.draw(text("Máx \(engine.finalScore)  ·  Puesto #\(engine.finalRank)", 13, Retro.cyan), at: CGPoint(x: center.x, y: center.y + 16))
     }
 }
