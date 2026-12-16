@@ -17,6 +17,11 @@ enum GameRegistry {
 
     // MARK: Un jugador (orden alfabético)
     static let solo: [GameDefinition] = [
+        BloquesModule.definition,
+        DefensaModule.definition,
+        LaberintoModule.definition,
+        LadrillosModule.definition,
+        SerpienteModule.definition,
     ]
 
     static func definition(id: String) -> GameDefinition? {
