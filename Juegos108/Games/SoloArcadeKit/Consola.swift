@@ -143,7 +143,11 @@ struct ConsolaPlan: Equatable {
 
     /// Las dos zonas donde va una palanca de cada lado: media franja de pie, un mando cada una acostado.
     var zonasDePalancas: (CGRect, CGRect) {
-        guard forma == .bolsillo else { return (pad, botones) }
+        // Acostado el marcador ocupa lo alto del mando derecho: la izquierda baja igual, para que
+        // las dos palancas queden a la misma altura.
+        guard forma == .bolsillo else {
+            return (CGRect(x: pad.minX, y: botones.minY, width: pad.width, height: botones.height), botones)
+        }
         let franja = controles
         let mitad = franja.width / 2
         return (CGRect(x: franja.minX, y: franja.minY, width: mitad, height: franja.height),
@@ -181,7 +185,7 @@ struct ConsolaPalanca: View {
             ZStack {
                 ZStack {
                     ConsolaCirculoPixel(celdas: 16).fill(color.opacity(base == nil ? 0.6 : 1))
-                    ConsolaCirculoPixel(celdas: 16).fill(Color(hex: 0x15172A)).padding(max(4, radio * 0.09))
+                    ConsolaCirculoPixel(celdas: 16).fill(Color(hex: 0x15172A)).padding(max(5, radio * 0.15))
                 }
                 .frame(width: radio * 2, height: radio * 2)
                 .position(centro)
