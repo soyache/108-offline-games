@@ -74,4 +74,32 @@ struct RompecuadrosTests {
         #expect(engine.ballOnPaddle)
         #expect(!engine.isOver)
     }
+
+    @Test func powerBrickMultipliesInstantly() {
+        let engine = RompecuadrosEngine(seed: 5)
+        let ball = RompecuadrosBall(position: CGPoint(x: 185, y: 300), velocity: CGVector(dx: 0, dy: -330))
+        engine.cargarPrueba(ladrillos: [(18, 10), (0, 0)], bolas: [ball], poder: .x5)
+        for _ in 0..<40 where engine.ladrilloEn(columna: 18, fila: 10) { engine.update(dt: 1.0 / 60.0) }
+        #expect(!engine.ladrilloEn(columna: 18, fila: 10))
+        // Sin atrapar nada: la bola ya son cinco.
+        #expect(engine.balls.count == 5)
+        #expect(!engine.popups.isEmpty)
+    }
+
+    @Test func losingTheLastBallTakesPowersButKeepsThePainting() {
+        let engine = RompecuadrosEngine(seed: 6)
+        let ball = RompecuadrosBall(position: CGPoint(x: 185, y: 300), velocity: CGVector(dx: 0, dy: -330))
+        engine.cargarPrueba(ladrillos: [(18, 10), (0, 0), (5, 5)], bolas: [ball], poder: .fuego)
+        for _ in 0..<40 where engine.ladrilloEn(columna: 18, fila: 10) { engine.update(dt: 1.0 / 60.0) }
+        #expect(engine.onFire)
+        // La bola cae sin que la paleta la alcance.
+        let falling = RompecuadrosBall(position: CGPoint(x: 10, y: 620), velocity: CGVector(dx: 0, dy: 330))
+        engine.cargarPrueba(ladrillos: [(0, 0), (5, 5)], bolas: [falling])
+        for _ in 0..<30 { engine.update(dt: 1.0 / 60.0) }
+        #expect(engine.lives == RompecuadrosEngine.startLives - 1)
+        #expect(!engine.onFire)
+        #expect(engine.ladrilloEn(columna: 0, fila: 0))
+        #expect(engine.ladrilloEn(columna: 5, fila: 5))
+        #expect(engine.level == 1)
+    }
 }

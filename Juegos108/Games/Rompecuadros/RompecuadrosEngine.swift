@@ -74,9 +74,12 @@ enum RompecuadrosPower: CaseIterable {
     }
 }
 
-struct RompecuadrosDrop {
+/// Letrero que sale donde se rompió un bloque con poder ("x5", "+1"…) y sube un poco.
+struct RompecuadrosPopup {
     var position: CGPoint
-    let power: RompecuadrosPower
+    let text: String
+    let color: Color
+    let until: Double
 }
 
 /// Motor de Rompecuadros: un muro de 36 x 44 ladrillos que forma un cuadro famoso.
@@ -96,7 +99,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     nonisolated static let ballRadius: CGFloat = 4.5
     nonisolated static let startLives = 3
     /// Tope de bolas para que el teléfono nunca se trabe.
-    nonisolated static let maxBalls = 500
+    nonisolated static let maxBalls = 600
     /// Cuando queda menos de esto del cuadro, lo que sobra se derrumba solo.
     nonisolated static let collapseFraction = 0.025
 
@@ -111,7 +114,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     private(set) var bricksLeft = 0
     private(set) var bricksTotal = 0
     private(set) var balls: [RompecuadrosBall] = []
-    private(set) var drops: [RompecuadrosDrop] = []
+    private(set) var popups: [RompecuadrosPopup] = []
     private(set) var paddleX: CGFloat = RompecuadrosEngine.width / 2
     private(set) var ballOnPaddle = true
     private(set) var score = 0
@@ -132,6 +135,8 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     private var banner: (text: String, subtitle: String?, until: Double)?
     private var levelClearAt: Double?
     private var bricksToDrop = 20
+    /// Solo pruebas: el próximo bloque con poder trae este.
+    private var forcedPower: RompecuadrosPower?
     private var broken = 0
     private var lastHaptic = 0.0
     /// Solo Debug (`-demoEnjambre 1`): juega solo y arma un enjambre, para capturas y medir rendimiento.
@@ -176,7 +181,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     }
 
     private func resetBall() {
-        drops = []
+        popups = []
         wideUntil = 0
         fireUntil = 0
         ballOnPaddle = true
@@ -261,7 +266,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             for _ in 0..<steps where !ballOnPaddle && levelClearAt == nil { physics(h) }
         }
 
-        updateDrops(CGFloat(dt))
+        updatePopups(dt)
         if collapsing { collapseStep() }
     }
 
@@ -384,10 +389,12 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             Haptics.tap()
         }
 
+        // Algunos bloques esconden un poder: se activa al instante, sin atrapar nada.
         bricksToDrop -= 1
         if bricksToDrop <= 0, !collapsing {
             bricksToDrop = Int.random(in: 22...40, using: &rng)
-            if drops.count < 4 { drops.append(RompecuadrosDrop(position: center, power: randomPower())) }
+            apply(forcedPower ?? randomPower(), at: center)
+            forcedPower = nil
         }
 
         if !collapsing, Double(bricksLeft) <= Double(bricksTotal) * Self.collapseFraction {
@@ -431,7 +438,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
         levelClearAt = time + 2.0
         let bonus = 500 * level
         score += bonus
-        drops = []
+        popups = []
         balls = balls.map { var b = $0; b.velocity = .zero; return b }
         banner = ("¡Cuadro destruido!", "+\(bonus) puntos", time + 2.0)
         Haptics.success()
@@ -446,41 +453,42 @@ final class RompecuadrosEngine: SoloArcadeEngine {
 
     // MARK: Poderes
 
-    private func updateDrops(_ dt: CGFloat) {
-        var kept: [RompecuadrosDrop] = []
-        for var drop in drops {
-            drop.position.y += 150 * dt
-            let caught = abs(drop.position.x - paddleX) <= paddleWidth / 2 + 14
-                && drop.position.y + 9 >= Self.paddleY && drop.position.y - 9 <= Self.paddleY + Self.paddleHeight
-            if caught {
-                apply(drop.power)
-            } else if drop.position.y < Self.height + 20 {
-                kept.append(drop)
-            }
+    private func updatePopups(_ dt: Double) {
+        popups = popups.compactMap { popup in
+            guard time < popup.until else { return nil }
+            var p = popup
+            p.position.y -= CGFloat(dt) * 40
+            return p
         }
-        drops = kept
     }
 
-    func apply(_ power: RompecuadrosPower) {
+    /// Activa un poder en el acto, donde se rompió el bloque que lo tenía.
+    func apply(_ power: RompecuadrosPower, at point: CGPoint? = nil) {
+        let origin = point ?? CGPoint(x: paddleX, y: Self.paddleY)
         Haptics.success()
-        fx.estallido(en: CGPoint(x: paddleX, y: Self.paddleY), color: power.color, cantidad: 18, velocidad: 210, direccion: -.pi / 2, apertura: .pi)
+        fx.estallido(en: origin, color: power.color, cantidad: 22, velocidad: 220, lado: 4, vida: 0.6)
+        fx.onda(en: origin, color: power.color, radio: 34)
+        popups.append(RompecuadrosPopup(position: origin, text: power.letter, color: power.color, until: time + 0.9))
+        if popups.count > 8 { popups.removeFirst() }
         score += 25
         if let factor = power.factor {
+            let before = balls.count
             multiply(by: factor)
             Sonido.play(.poder, notas: factor * 2)
-            Impacto.golpe(.leve, color: power.color)
-            banner = ("x\(factor)  \(balls.count) bolas", nil, time + 1.0)
+            Impacto.golpe(factor >= 5 ? .medio : .leve, color: power.color)
+            banner = ("x\(factor)  \(before) → \(balls.count) bolas", nil, time + 1.0)
             return
         }
         Sonido.play(.poder)
         switch power {
         case .lluvia:
             if ballOnPaddle { launch() }
+            // Ocho bolas nuevas salen en estrella desde el bloque.
             for k in 0..<8 where balls.count < Self.maxBalls {
-                let angle = -0.6 + 1.2 * CGFloat(k) / 7
+                let angle = CGFloat(k) / 8 * 2 * .pi + 0.2
                 balls.append(RompecuadrosBall(
-                    position: CGPoint(x: paddleX, y: Self.paddleY - Self.ballRadius - 1),
-                    velocity: CGVector(dx: sin(angle) * ballSpeed, dy: -cos(angle) * ballSpeed)
+                    position: origin,
+                    velocity: CGVector(dx: cos(angle) * ballSpeed, dy: sin(angle) * ballSpeed)
                 ))
             }
             banner = ("¡Lluvia de bolas!", nil, time + 1.0)
@@ -554,7 +562,8 @@ final class RompecuadrosEngine: SoloArcadeEngine {
 
     /// Deja en el muro solo los ladrillos indicados (columna, fila) y pone estas bolas en juego.
     /// `total` hace como si el cuadro completo tuviera más ladrillos (para probar el derrumbe).
-    func cargarPrueba(ladrillos: [(Int, Int)], bolas: [RompecuadrosBall], total: Int? = nil) {
+    /// `poder` hace que el primer bloque que se rompa traiga ese poder.
+    func cargarPrueba(ladrillos: [(Int, Int)], bolas: [RompecuadrosBall], total: Int? = nil, poder: RompecuadrosPower? = nil) {
         cells = Array(repeating: -1, count: Self.columns * Self.rows)
         for (c, r) in ladrillos { cells[r * Self.columns + c] = 0 }
         bricksLeft = ladrillos.count
@@ -562,8 +571,9 @@ final class RompecuadrosEngine: SoloArcadeEngine {
         banner = nil
         balls = bolas
         ballOnPaddle = bolas.isEmpty
-        drops = []
-        bricksToDrop = 1000
+        popups = []
+        bricksToDrop = poder == nil ? 1000 : 1
+        forcedPower = poder
     }
 
     /// ¿Sigue el ladrillo en (columna, fila)?
@@ -593,13 +603,6 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             ctx.fill(path, with: .color(colors[k]))
         }
 
-        // Cápsulas
-        for drop in drops {
-            let rect = CGRect(x: drop.position.x - 18, y: drop.position.y - 9, width: 36, height: 18)
-            ctx.fill(Path(rect), with: .color(drop.power.color))
-            ctx.stroke(Path(rect.insetBy(dx: 1.5, dy: 1.5)), with: .color(.black), lineWidth: 3)
-        }
-
         // Paleta
         let paddle = CGRect(x: paddleX - paddleWidth / 2, y: Self.paddleY, width: paddleWidth, height: Self.paddleHeight)
         ctx.fill(Path(paddle), with: .color(paddleColor))
@@ -626,8 +629,8 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     }
 
     func drawText(_ ctx: GraphicsContext) {
-        for drop in drops {
-            ctx.arcadeText(drop.power.letter, size: 13, color: .black, at: drop.position)
+        for popup in popups {
+            ctx.arcadeText(popup.text, size: 27, color: popup.color, at: popup.position)
         }
         if ballOnPaddle, !isOver, levelClearAt == nil, banner.map({ time >= $0.until }) ?? true {
             if Int(time * 2.5).isMultiple(of: 2) {
