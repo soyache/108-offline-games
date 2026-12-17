@@ -68,6 +68,9 @@ struct ConsolaTests {
         #expect(a.maxX <= acostado.field.minX)
         #expect(b.minX >= acostado.field.maxX)
         #expect(ConsolaPalanca.radio(en: b.size) >= 55)
+        // A la misma altura, aunque el marcador vaya arriba a la derecha.
+        #expect(a.midY == b.midY)
+        #expect(a.size == b.size)
     }
 
     @Test func sinControlesLaCanchaSeQuedaConTodo() {
