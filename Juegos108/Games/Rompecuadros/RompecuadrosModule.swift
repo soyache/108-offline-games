@@ -10,7 +10,7 @@ enum RompecuadrosModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Cada nivel es un cuadro famoso hecho de \(RompecuadrosEngine.columns * RompecuadrosEngine.rows) ladrillos: La Gioconda, La noche estrellada, La joven de la perla, El grito y más. Mueve la paleta con la cruceta o deslizando el dedo, y lanza con A o tocando la cancha. Algunos ladrillos esconden un poder que se activa al instante, sin atrapar nada: x2, x3 y x5 multiplican TODAS las bolas en juego (10 bolas con x5 son 50), +8 suelta ocho bolas desde el ladrillo, <> ensancha la paleta, F vuelve las bolas de fuego (atraviesan todo) y +1 es una vida. Si se cae la última bola pierdes una vida y los poderes, pero el cuadro se queda como iba. Cuando queda muy poco, el resto se derrumba solo. Tienes \(RompecuadrosEngine.startLives) vidas.",
+        rules: "Cada nivel es un cuadro famoso hecho de \(RompecuadrosEngine.columns * RompecuadrosEngine.rows) ladrillos: La Gioconda, La noche estrellada, La joven de la perla, El grito y más. Mueve la paleta deslizando el dedo sobre la cancha o sobre el área grande de los controles, y toca para lanzar. Algunos ladrillos esconden un poder que se activa al instante, sin atrapar nada: x2, x3 y x5 multiplican TODAS las bolas en juego (10 bolas con x5 son 50), +8 suelta ocho bolas desde el ladrillo, <> ensancha la paleta, F vuelve las bolas de fuego (atraviesan todo) y +1 es una vida. Si se cae la última bola pierdes una vida y los poderes, pero el cuadro se queda como iba. Cuando queda muy poco, el resto se derrumba solo. Tienes \(RompecuadrosEngine.startLives) vidas.",
         makeView: { session in AnyView(RompecuadrosView(session: session)) },
         sprite: [
             "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
@@ -63,11 +63,9 @@ struct RompecuadrosView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.yellow, mandos: ConsolaMandos(
-            colorCruceta: Arcade.yellow,
-            nombreArriba: "Lanzar",
-            botones: [ConsolaBoton(boton: .action, letra: "A", texto: "Lanzar", color: Arcade.magenta)]
-        ))
+        // Solo va de lado: un área grande para deslizar la paleta y tocar para lanzar.
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.yellow,
+                         mandos: ConsolaMandos(tipo: .deslizar("Desliza para mover\nToca para lanzar"), color: Arcade.yellow))
     }
 }
 

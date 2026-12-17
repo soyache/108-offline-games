@@ -10,7 +10,7 @@ enum BloquesModule: GameModule {
         mode: .solo,
         category: .puzzle,
         supportsBots: false,
-        rules: "Caen piezas de cuatro cuadros. Muévelas con la cruceta o deslizando el dedo, y gíralas con A o tocando la cancha; B guarda la pieza. Completa una fila entera para borrarla: varias líneas de una vez dan muchos más puntos. Desliza hacia abajo para dejarla caer de golpe y hacia arriba para guardarla. Cada 10 líneas sube el nivel y caen más rápido.",
+        rules: "Caen piezas de cuatro cuadros. Muévelas con la palanca o deslizando el dedo, y gíralas con A o tocando la cancha; B guarda la pieza. Completa una fila entera para borrarla: varias líneas de una vez dan muchos más puntos. Desliza hacia abajo para dejarla caer de golpe y hacia arriba para guardarla. Cada 10 líneas sube el nivel y caen más rápido.",
         makeView: { session in AnyView(BloquesView(session: session)) }
     )
 }
@@ -26,8 +26,8 @@ struct BloquesView: View {
 
     var body: some View {
         SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.magenta, mandos: ConsolaMandos(
-            colorCruceta: Arcade.cyan,
-            nombreArriba: "Dejar caer", nombreAbajo: "Bajar rápido",
+            tipo: .palanca,
+            color: Arcade.cyan,
             botones: [
                 ConsolaBoton(boton: .action, letra: "A", texto: "Girar", color: Arcade.magenta),
                 ConsolaBoton(boton: .special, letra: "B", texto: "Guardar", color: Arcade.green),

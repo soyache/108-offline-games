@@ -210,6 +210,9 @@ final class RompecuadrosEngine: SoloArcadeEngine {
         aimX = touching ? x * Self.width : nil
     }
 
+    func padDrag(by fraction: CGFloat) { steer(by: fraction) }
+    func padTap(x: CGFloat) { launch() }
+
     func steer(by fraction: CGFloat) {
         aimX = nil
         paddleX = clampPaddle(paddleX + fraction * Self.width * 1.35)

@@ -6,7 +6,7 @@ import SwiftUI
 // - Un motor (`SoloArcadeEngine`) con coordenadas lógicas propias (`fieldSize`),
 //   independientes del tamaño de la pantalla. `SoloArcadeScreen` lo escala y centra.
 // - `SoloArcadeScreen` reparte cancha, marcador y controles según el pliegue del iPhone Duo.
-// - Se juegan como consola (`Consola.swift`): cruceta y botones A/B, de bolsillo de pie o con mandos acostado.
+// - Se juegan como consola (`Consola.swift`): palanca, botones A/B o área de deslizar, de bolsillo de pie o con mandos acostado.
 
 /// Botones virtuales que entienden los motores.
 enum SoloArcadeButton: Hashable, CaseIterable {
@@ -48,6 +48,12 @@ protocol SoloArcadeEngine: AnyObject {
     func fieldSwipe(_ direction: SoloArcadeButton)
     /// Dedo sobre la cancha en X, de 0 (izquierda) a 1 (derecha).
     func fieldAim(x: CGFloat, touching: Bool)
+    /// Área de deslizar de la consola: desplazamiento como fracción del ancho de la cancha.
+    func padDrag(by fraction: CGFloat)
+    /// Toque corto en el área de deslizar; `x` de 0 (izquierda) a 1 (derecha).
+    func padTap(x: CGFloat)
+    /// Dedo recién puesto en el área de deslizar, antes de saber si desliza o toca.
+    func padDown(x: CGFloat)
     /// Dibuja en coordenadas lógicas (0…fieldSize).
     /// Va pixelado: aquí solo figuras, nada de texto.
     func draw(_ ctx: GraphicsContext)
@@ -61,6 +67,9 @@ extension SoloArcadeEngine {
     func fieldTap() {}
     func fieldSwipe(_ direction: SoloArcadeButton) {}
     func fieldAim(x: CGFloat, touching: Bool) {}
+    func padDrag(by fraction: CGFloat) {}
+    func padTap(x: CGFloat) {}
+    func padDown(x: CGFloat) {}
     func drawText(_ ctx: GraphicsContext) {}
 }
 

@@ -4,10 +4,12 @@ import SwiftUI
 //
 // Los juegos arcade de un jugador se juegan como en una consola de bolsillo:
 // - Teléfono de pie (o el Duo como laptop): "de bolsillo". Pantalla arriba con su marco y,
-//   abajo, la cruceta a la izquierda y los botones A/B a la derecha.
-// - Teléfono acostado (también el Duo abierto o como libro): "de mandos". Cruceta en el mando
+//   abajo, la palanca a la izquierda y los botones A/B a la derecha.
+// - Teléfono acostado (también el Duo abierto o como libro): "de mandos". Palanca en el mando
 //   izquierdo, botones y marcador en el mando derecho y la cancha en medio, aunque caiga
 //   sobre el pliegue (Héctor lo prefiere así a partir la cancha).
+// Cada juego elige sus mandos (`ConsolaMandos.Tipo`): palanca + botones, dos palancas,
+// un área grande para deslizar, o nada (toda la pantalla se toca).
 
 /// Un botón redondo de la consola (A, B…). Avisa al motor al apretar y al soltar.
 struct ConsolaBoton {
@@ -21,19 +23,30 @@ struct ConsolaBoton {
 
 /// Qué lleva la consola de un juego.
 struct ConsolaMandos {
-    /// Cruceta de 4 direcciones. Los juegos que solo van de lado ignoran arriba y abajo.
-    var cruceta = true
-    var colorCruceta: Color = .white
-    var nombreArriba = "Arriba"
-    var nombreAbajo = "Abajo"
-    /// De 0 a 2 botones; el primero es el principal (A, a la derecha y más arriba).
+    enum Tipo: Equatable {
+        /// Palanca a la izquierda y botones a la derecha (naves, bloques).
+        case palanca
+        /// Una palanca de cada lado y sin botones: se juega con la mano que quieras (laberinto, serpiente).
+        case dosPalancas
+        /// Juegos que solo van de lado: un área grande para deslizar y tocar (paletas, carritos).
+        case deslizar(String)
+        /// Juegos de un solo botón: sin controles, toda la pantalla se toca.
+        case todoToca
+    }
+
+    var tipo: Tipo = .palanca
+    var color: Color = .white
+    /// La palanca también da diagonales (arriba + izquierda a la vez). Solo para juegos donde
+    /// dos direcciones juntas tienen sentido; en laberintos y bloques estorba.
+    var diagonales = false
+    /// Solo con `.palanca`: de 0 a 2 botones; el primero es el principal (A, a la derecha y más arriba).
     var botones: [ConsolaBoton] = []
 }
 
 /// Dónde va cada cosa en la consola.
 struct ConsolaPlan: Equatable {
     enum Forma: Equatable {
-        /// De pie: pantalla arriba, cruceta y botones abajo.
+        /// De pie: pantalla arriba y controles abajo.
         case bolsillo
         /// Acostado: un mando a cada lado de la cancha.
         case mandos
@@ -54,24 +67,39 @@ struct ConsolaPlan: Equatable {
     static func stripHeight(width: CGFloat) -> CGFloat { width >= 600 ? 74 : 50 }
 
     /// `aspect`: ancho / alto de la cancha. `salir`: espacio para el botón de salir arriba a la izquierda.
-    init(size: CGSize, fold: CGRect?, aspect: CGFloat = 2.0 / 3.0, salir: CGFloat = Self.exitButtonSpace) {
+    /// `sinControles`: juegos donde toda la pantalla se toca; la cancha se queda con el lugar de los controles.
+    init(size: CGSize, fold: CGRect?, aspect: CGFloat = 2.0 / 3.0, salir: CGFloat = Self.exitButtonSpace, sinControles: Bool = false) {
         guard size.width > 0, size.height > 0 else { return }
         let r = CGRect(origin: .zero, size: size)
         let gap: CGFloat = 10
 
         // El Duo como laptop: la pantalla en la mitad de arriba y los controles en la de abajo.
-        if let fold, fold.intersects(r), !fold.isVerticalFold {
+        // Sin controles no hay nada que bajar: la cancha ocupa todo, también sobre el pliegue.
+        if !sinControles, let fold, fold.intersects(r), !fold.isVerticalFold {
             let controles = CGRect(x: gap, y: fold.maxY + gap, width: size.width - gap * 2, height: max(0, size.height - fold.maxY - gap * 2))
             bolsillo(size: size, alto: max(0, fold.minY), controles: controles, salir: salir)
             return
         }
 
         if size.height >= size.width * 1.05 {
-            let alto = min(max(size.height * 0.34, 170), 330, size.height * 0.45)
-            let controles = CGRect(x: gap, y: size.height - alto, width: size.width - gap * 2, height: alto - gap)
-            bolsillo(size: size, alto: controles.minY - gap, controles: controles, salir: salir)
+            if sinControles {
+                bolsillo(size: size, alto: size.height - gap, controles: .zero, salir: salir)
+            } else {
+                let alto = min(max(size.height * 0.34, 170), 330, size.height * 0.45)
+                let controles = CGRect(x: gap, y: size.height - alto, width: size.width - gap * 2, height: alto - gap)
+                bolsillo(size: size, alto: controles.minY - gap, controles: controles, salir: salir)
+            }
         } else {
             mandos(size: size, aspect: aspect, salir: salir)
+            if sinControles {
+                // La cancha se queda también con el lugar del mando izquierdo; el marcador sigue a la derecha.
+                field = CGRect(x: gap, y: field.minY, width: max(0, field.maxX - gap), height: field.height)
+                marcoPantalla = field
+                pad = .zero
+                botones = .zero
+                mandoIzquierdo = .zero
+                mandoDerecho = .zero
+            }
         }
     }
 
@@ -83,13 +111,13 @@ struct ConsolaPlan: Equatable {
         hud = CGRect(x: salir, y: 0, width: max(0, size.width - salir - gap), height: strip)
         marcoPantalla = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, alto - hud.maxY - 4))
         field = marcoPantalla.insetBy(dx: 9, dy: 9)
-        // Cruceta a la izquierda (cuadrada) y botones a la derecha, como en la consola.
+        // Palanca a la izquierda (zona cuadrada) y botones a la derecha, como en la consola.
         let lado = min(controles.width * 0.5, controles.height)
         pad = CGRect(x: controles.minX, y: controles.minY, width: lado, height: controles.height)
         botones = CGRect(x: pad.maxX, y: controles.minY, width: max(0, controles.maxX - pad.maxX), height: controles.height)
     }
 
-    /// Un mando a cada lado: cruceta a la izquierda; marcador y botones a la derecha.
+    /// Un mando a cada lado: palanca a la izquierda; marcador y botones a la derecha.
     private mutating func mandos(size: CGSize, aspect: CGFloat, salir: CGFloat) {
         forma = .mandos
         hudVertical = true
@@ -110,9 +138,16 @@ struct ConsolaPlan: Equatable {
         botones = CGRect(x: mandoDerecho.minX, y: hud.maxY + gap, width: mando, height: max(0, mandoDerecho.maxY - hud.maxY - gap))
     }
 
-    /// Lado de la cruceta para su espacio.
-    var tamanoCruceta: CGFloat {
-        min(min(pad.width, pad.height) * (forma == .mandos ? 0.86 : 0.9), 230)
+    /// Toda la franja de controles de pie (palanca + botones), para el área de deslizar.
+    var controles: CGRect { pad.union(botones) }
+
+    /// Las dos zonas donde va una palanca de cada lado: media franja de pie, un mando cada una acostado.
+    var zonasDePalancas: (CGRect, CGRect) {
+        guard forma == .bolsillo else { return (pad, botones) }
+        let franja = controles
+        let mitad = franja.width / 2
+        return (CGRect(x: franja.minX, y: franja.minY, width: mitad, height: franja.height),
+                CGRect(x: franja.minX + mitad, y: franja.minY, width: mitad, height: franja.height))
     }
 
     /// Diámetro de cada botón para cuántos son.
@@ -122,40 +157,85 @@ struct ConsolaPlan: Equatable {
     }
 }
 
-// MARK: - Cruceta
+// MARK: - Palanca
 
-/// Cruceta de una pieza: el dedo puede rodar de una dirección a otra sin levantarse.
-struct ConsolaCruceta: View {
-    let tamano: CGFloat
+/// Palanca que se arrastra. Aparece donde pones el dedo dentro de su zona y avisa hacia dónde
+/// la empujas (arriba, abajo, izquierda o derecha); puedes rodar de una dirección a otra sin soltar.
+struct ConsolaPalanca: View {
     var color: Color = .white
-    var nombreArriba = "Arriba"
-    var nombreAbajo = "Abajo"
+    var diagonales = false
     let alApretar: (SoloArcadeButton) -> Void
     let alSoltar: (SoloArcadeButton) -> Void
 
-    @State private var actual: SoloArcadeButton?
+    @State private var apretados: Set<SoloArcadeButton> = []
+    /// Dónde quedó la base al poner el dedo y cuánto se ha empujado la bola.
+    @State private var base: CGPoint?
+    @State private var empuje: CGSize = .zero
     @GestureState private var tocando = false
 
     var body: some View {
-        Canvas { ctx, size in
-            ConsolaCruceta.dibuja(ctx, lado: min(size.width, size.height), color: color, apretado: actual)
+        GeometryReader { proxy in
+            let size = proxy.size
+            let radio = ConsolaPalanca.radio(en: size)
+            let centro = base ?? CGPoint(x: size.width / 2, y: size.height / 2)
+            ZStack {
+                ZStack {
+                    ConsolaCirculoPixel(celdas: 16).fill(color.opacity(base == nil ? 0.6 : 1))
+                    ConsolaCirculoPixel(celdas: 16).fill(Color(hex: 0x15172A)).padding(max(4, radio * 0.09))
+                }
+                .frame(width: radio * 2, height: radio * 2)
+                .position(centro)
+                ConsolaCirculoPixel(celdas: 10).fill(color)
+                    .frame(width: radio * 0.95, height: radio * 0.95)
+                    .position(x: centro.x + empuje.width, y: centro.y + empuje.height)
+            }
+            .frame(width: size.width, height: size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($tocando) { _, t, _ in t = true }
+                    .onChanged { value in mueve(value, size: size, radio: radio) }
+                    .onEnded { _ in suelta() }
+            )
         }
-        .frame(width: tamano, height: tamano)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .updating($tocando) { _, t, _ in t = true }
-                .onChanged { value in cambia(a: direccion(value.location)) }
-                .onEnded { _ in cambia(a: nil) }
-        )
-        .onChange(of: tocando) { _, t in if !t { cambia(a: nil) } }
-        .onDisappear { cambia(a: nil) }
+        .onChange(of: tocando) { _, t in if !t { suelta() } }
+        .onDisappear(perform: suelta)
         .accessibilityElement()
-        .accessibilityLabel("Cruceta")
-        .accessibilityAction(named: nombreArriba) { toque(.up) }
-        .accessibilityAction(named: nombreAbajo) { toque(.down) }
+        .accessibilityLabel("Palanca")
+        .accessibilityAction(named: "Arriba") { toque(.up) }
+        .accessibilityAction(named: "Abajo") { toque(.down) }
         .accessibilityAction(named: "Izquierda") { toque(.left) }
         .accessibilityAction(named: "Derecha") { toque(.right) }
+    }
+
+    static func radio(en size: CGSize) -> CGFloat {
+        max(0, min(min(size.width, size.height) * 0.34, 84))
+    }
+
+    /// Direcciones de un empuje; cerca del centro no hay ninguna.
+    /// - Sin diagonales gana el eje más empujado. Para cambiar de eje hay que pasarse un poco
+    ///   (`antes` es lo que ya estaba apretado), así no tiembla al ir justo en diagonal.
+    /// - Con diagonales, entre dos ejes se aprietan los dos.
+    static func direcciones(_ empuje: CGSize, radio: CGFloat, diagonales: Bool = false,
+                            antes: Set<SoloArcadeButton> = []) -> Set<SoloArcadeButton> {
+        let dx = empuje.width
+        let dy = empuje.height
+        guard radio > 0, hypot(dx, dy) >= radio * 0.28 else { return [] }
+        let horizontal: SoloArcadeButton = dx > 0 ? .right : .left
+        let vertical: SoloArcadeButton = dy > 0 ? .down : .up
+        if diagonales {
+            // Ocho rumbos de 45°: un eje cuenta si no está a menos de 22.5° del otro.
+            var juntos: Set<SoloArcadeButton> = []
+            if abs(dx) > abs(dy) * 0.414 { juntos.insert(horizontal) }
+            if abs(dy) > abs(dx) * 0.414 { juntos.insert(vertical) }
+            return juntos
+        }
+        let ibaDeLado = antes.contains(.left) || antes.contains(.right)
+        let ibaDeFrente = antes.contains(.up) || antes.contains(.down)
+        let ventaja: CGFloat = 1.25
+        if ibaDeLado { return abs(dy) > abs(dx) * ventaja ? [vertical] : [horizontal] }
+        if ibaDeFrente { return abs(dx) > abs(dy) * ventaja ? [horizontal] : [vertical] }
+        return abs(dx) > abs(dy) ? [horizontal] : [vertical]
     }
 
     private func toque(_ boton: SoloArcadeButton) {
@@ -163,72 +243,115 @@ struct ConsolaCruceta: View {
         alSoltar(boton)
     }
 
-    /// Dirección según dónde está el dedo; en el centro se queda la que había.
-    private func direccion(_ p: CGPoint) -> SoloArcadeButton? {
-        let dx = p.x - tamano / 2
-        let dy = p.y - tamano / 2
-        if hypot(dx, dy) < tamano * 0.12 { return actual }
-        return abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
-    }
-
-    private func cambia(a nueva: SoloArcadeButton?) {
-        guard nueva != actual else { return }
-        if let actual { alSoltar(actual) }
-        actual = nueva
-        if let nueva {
-            Haptics.tap()
-            alApretar(nueva)
+    private func mueve(_ value: DragGesture.Value, size: CGSize, radio: CGFloat) {
+        // La base se planta donde cae el dedo, sin salirse de su zona.
+        let origen = base ?? CGPoint(
+            x: min(max(value.startLocation.x, radio), max(radio, size.width - radio)),
+            y: min(max(value.startLocation.y, radio), max(radio, size.height - radio))
+        )
+        if base == nil { base = origen }
+        var dx = value.location.x - origen.x
+        var dy = value.location.y - origen.y
+        let largo = hypot(dx, dy)
+        if largo > radio, largo > 0 {
+            dx *= radio / largo
+            dy *= radio / largo
         }
+        empuje = CGSize(width: dx, height: dy)
+        cambia(a: ConsolaPalanca.direcciones(empuje, radio: radio, diagonales: diagonales, antes: apretados))
     }
 
-    /// Cruz de una sola pieza, borde de color, flechas de píxel y el brazo apretado relleno.
-    static func dibuja(_ ctx: GraphicsContext, lado s: CGFloat, color: Color, apretado: SoloArcadeButton?) {
-        let a = (s / 3).rounded()
-        let b = s - a * 2
-        let borde = max(3, (s / 40).rounded())
-        var cruz = Path()
-        cruz.addLines([
-            CGPoint(x: a, y: 0), CGPoint(x: a + b, y: 0), CGPoint(x: a + b, y: a), CGPoint(x: s, y: a),
-            CGPoint(x: s, y: a + b), CGPoint(x: a + b, y: a + b), CGPoint(x: a + b, y: s), CGPoint(x: a, y: s),
-            CGPoint(x: a, y: a + b), CGPoint(x: 0, y: a + b), CGPoint(x: 0, y: a), CGPoint(x: a, y: a),
-        ])
-        cruz.closeSubpath()
-        ctx.fill(cruz, with: .color(Color(hex: 0x15172A)))
+    private func suelta() {
+        base = nil
+        empuje = .zero
+        cambia(a: [])
+    }
 
-        let brazos: [(SoloArcadeButton, CGRect)] = [
-            (.up, CGRect(x: a, y: 0, width: b, height: a)),
-            (.down, CGRect(x: a, y: a + b, width: b, height: a)),
-            (.left, CGRect(x: 0, y: a, width: a, height: b)),
-            (.right, CGRect(x: a + b, y: a, width: a, height: b)),
-        ]
-        for (boton, rect) in brazos {
-            let encendido = boton == apretado
-            if encendido { ctx.fill(Path(rect), with: .color(color)) }
-            ctx.fill(flecha(boton, en: rect), with: .color(encendido ? .black : color))
+    private func cambia(a nuevos: Set<SoloArcadeButton>) {
+        guard nuevos != apretados else { return }
+        let sueltos = apretados.subtracting(nuevos)
+        let entran = nuevos.subtracting(apretados)
+        apretados = nuevos
+        sueltos.forEach(alSoltar)
+        if !entran.isEmpty { Haptics.tap() }
+        entran.forEach(alApretar)
+    }
+}
+
+// MARK: - Área de deslizar
+
+/// Área grande para juegos que solo van de lado: desliza para mover y toca para la acción.
+struct ConsolaDeslizador: View {
+    let texto: String
+    var color: Color = .white
+    /// Desplazamiento como fracción del ancho de la cancha.
+    let alDeslizar: (CGFloat) -> Void
+    /// Toque corto; `x` va de 0 (izquierda) a 1 (derecha) dentro del área.
+    let alTocar: (CGFloat) -> Void
+    /// Al poner el dedo, antes de saber si desliza o toca (para juegos que reaccionan al instante).
+    var alBajar: (CGFloat) -> Void = { _ in }
+    /// Qué parte del ancho total representa esta área: con una de cada lado (acostado), la de la
+    /// izquierda avisa de 0 a 0.5 y la de la derecha de 0.5 a 1.
+    var tramo: ClosedRange<CGFloat> = 0...1
+
+    @State private var ultimaX: CGFloat?
+    @State private var recorrido: CGFloat = 0
+    /// Vuelve solo a `false` si el sistema cancela el toque (pausa, aviso…).
+    @GestureState private var tocando = false
+
+    private func lugar(_ x: CGFloat, ancho: CGFloat) -> CGFloat {
+        let dentro = min(1, max(0, x / ancho))
+        return tramo.lowerBound + dentro * (tramo.upperBound - tramo.lowerBound)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let ancho = proxy.size.width
+            Rectangle()
+                .fill(Color(hex: 0x15172A))
+                .overlay(Rectangle().strokeBorder(color, style: StrokeStyle(lineWidth: 3, dash: [9, 6])))
+                .overlay {
+                    VStack(spacing: 8) {
+                        ArcadeSymbol(systemName: "arrow.left.and.right")
+                            .font(.system(size: 26, weight: .heavy))
+                        Text(texto.uppercased())
+                            .font(Arcade.font(ancho > 240 ? 15 : 11))
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(color)
+                    .padding(8)
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .updating($tocando) { _, t, _ in t = true }
+                        .onChanged { value in
+                            if ultimaX == nil, ancho > 0 { alBajar(lugar(value.location.x, ancho: ancho)) }
+                            if let ultimaX {
+                                let dx = value.location.x - ultimaX
+                                recorrido += abs(dx)
+                                // Mismo recorrido del dedo, mismo movimiento, sea el área ancha o angosta.
+                                alDeslizar(dx / max(ancho, 320))
+                            }
+                            ultimaX = value.location.x
+                        }
+                        .onEnded { value in
+                            if recorrido < 10, ancho > 0 { alTocar(lugar(value.location.x, ancho: ancho)) }
+                            ultimaX = nil
+                            recorrido = 0
+                        }
+                )
         }
-        // Hoyito del centro.
-        let hoyo = a * 0.36
-        ctx.fill(Path(CGRect(x: s / 2 - hoyo / 2, y: s / 2 - hoyo / 2, width: hoyo, height: hoyo)), with: .color(Arcade.darkGray))
-        ctx.stroke(cruz, with: .color(color), style: StrokeStyle(lineWidth: borde, lineJoin: .miter))
-    }
-
-    /// Triángulo de píxeles gordos que apunta hacia afuera.
-    private static func flecha(_ boton: SoloArcadeButton, en rect: CGRect) -> Path {
-        let px = max(3, (min(rect.width, rect.height) / 10).rounded())
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        var p = Path()
-        // Tres escalones: 5, 3 y 1 píxeles de ancho.
-        for (i, ancho) in [5, 3, 1].enumerated() {
-            let w = CGFloat(ancho) * px
-            let off = (CGFloat(i) - 1) * px
-            switch boton {
-            case .up: p.addRect(CGRect(x: c.x - w / 2, y: c.y - off - px / 2, width: w, height: px))
-            case .down: p.addRect(CGRect(x: c.x - w / 2, y: c.y + off - px / 2, width: w, height: px))
-            case .left: p.addRect(CGRect(x: c.x - off - px / 2, y: c.y - w / 2, width: px, height: w))
-            default: p.addRect(CGRect(x: c.x + off - px / 2, y: c.y - w / 2, width: px, height: w))
+        .onChange(of: tocando) { _, t in
+            // Toque cancelado: el siguiente arrastre empieza de cero, sin brinco.
+            if !t {
+                ultimaX = nil
+                recorrido = 0
             }
         }
-        return p
+        .accessibilityElement()
+        .accessibilityLabel(texto)
+        .accessibilityAddTraits(.allowsDirectInteraction)
     }
 }
 

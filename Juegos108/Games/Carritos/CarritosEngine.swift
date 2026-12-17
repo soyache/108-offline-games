@@ -100,6 +100,9 @@ final class CarritosEngine: SoloArcadeEngine {
         touching = now
     }
 
+    /// Área grande de la consola: el carrito va hacia el lado que tocas, al instante.
+    func padDown(x: CGFloat) { steer(x < 0.5 ? -1 : 1) }
+
     func steer(_ delta: Int) {
         guard !crashed else { return }
         let next = min(Self.lanes - 1, max(0, targetLane + delta))
