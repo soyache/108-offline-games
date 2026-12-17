@@ -204,4 +204,15 @@ struct RitmoCuboTests {
         e.release(.action)
         #expect(!e.sosteniendo)
     }
+
+    @Test func tocarDentroYFueraDeLaCanchaCuentaComoUnSoloDedo() {
+        let e = RitmoCuboEngine(colorJugador: .red)
+        e.fieldAim(x: 0.5, touching: true)
+        e.fieldAim(x: 0.6, touching: true)
+        e.press(.action)
+        e.release(.action)
+        #expect(e.sosteniendo)
+        e.fieldAim(x: 0.6, touching: false)
+        #expect(!e.sosteniendo)
+    }
 }

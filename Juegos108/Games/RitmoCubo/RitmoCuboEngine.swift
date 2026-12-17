@@ -73,6 +73,7 @@ final class RitmoCuboEngine: SoloArcadeEngine {
 
     private var acumulado: Double = 0
     private var toques = 0
+    private var campoTocando = false
     private var ultimaEstela: Double = 0
 
     init(colorJugador: Color) {
@@ -100,7 +101,7 @@ final class RitmoCuboEngine: SoloArcadeEngine {
 
     // MARK: Controles
     //
-    // Con `ConsolaMandos(tipo: .todoToca)` cualquier toque llega como `.action`.
+    // Con `ConsolaMandos(tipo: .todoToca)` el toque fuera de la cancha llega como `.action` y dentro como `fieldAim`.
     // Se cuentan los dedos para que dos toques encimados no se pisen.
 
     func press(_ button: SoloArcadeButton) {
@@ -117,6 +118,15 @@ final class RitmoCuboEngine: SoloArcadeEngine {
         guard toques == 0 else { return }
         sosteniendo = false
         fisica.suelta()
+    }
+
+    /// Dentro de la cancha el toque llega por aquí; fuera de ella, como `.action`.
+    var aimsWithTouch: Bool { true }
+
+    func fieldAim(x: CGFloat, touching: Bool) {
+        guard touching != campoTocando else { return }
+        campoTocando = touching
+        if touching { press(.action) } else { release(.action) }
     }
 
     // MARK: Simulación
@@ -229,10 +239,6 @@ final class RitmoCuboEngine: SoloArcadeEngine {
         intentos += 1
         intentoNivel += 1
         fisica = RitmoCuboFisica(x: Double(bandera))
-        // Si mantienes el dedo al revivir, no salta hasta que vuelvas a tocar.
-        if sosteniendo { fisica.suelta() }
-        sosteniendo = false
-        toques = 0
         giro = 0
         estela.removeAll()
         fx.limpia()
@@ -266,9 +272,6 @@ final class RitmoCuboEngine: SoloArcadeEngine {
             vuelta += 1
         }
         fisica = RitmoCuboFisica()
-        if sosteniendo { fisica.suelta() }
-        sosteniendo = false
-        toques = 0
         mejorColumna = 0
         intentoNivel = 1
         bandera = 0
