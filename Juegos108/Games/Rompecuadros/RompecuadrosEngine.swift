@@ -132,6 +132,9 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     private var bricksToDrop = 20
     private var broken = 0
     private var lastHaptic = 0.0
+    /// Solo Debug (`-demoEnjambre 1`): juega solo y arma un enjambre, para capturas y medir rendimiento.
+    var demo = false
+    private var demoStage = 0
 
     var cuadro: RompecuadrosCuadro {
         let all = RompecuadrosCuadro.todos
@@ -238,6 +241,7 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             return
         }
 
+        if demo { demoStep() }
         if let aimX {
             paddleX += (aimX - paddleX) * min(1, CGFloat(dt) * 22)
         }
@@ -524,6 +528,19 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             banner = (lives == 1 ? "¡Última vida!" : "Te quedan \(lives) vidas", nil, time + 1.3)
             resetBall()
         }
+    }
+
+    private func demoStep() {
+        if ballOnPaddle {
+            if banner.map({ time >= $0.until }) ?? true { launch() }
+            return
+        }
+        if demoStage < 3, time > 4 + Double(demoStage) * 2.5 {
+            demoStage += 1
+            apply(demoStage == 1 ? .x5 : demoStage == 2 ? .x3 : .x2)
+        }
+        let falling = balls.filter { $0.velocity.dy > 0 }.max { $0.position.y < $1.position.y }
+        aimX = falling?.position.x ?? balls.first?.position.x
     }
 
     // MARK: Solo para pruebas
