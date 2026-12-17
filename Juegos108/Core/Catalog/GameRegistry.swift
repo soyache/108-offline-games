@@ -29,6 +29,7 @@ enum GameRegistry {
 
     // MARK: Un jugador (orden alfabético)
     static let solo: [GameDefinition] = [
+        AleteoModule.definition,
         BloquesModule.definition,
         CarritosModule.definition,
         DefensaModule.definition,
