@@ -495,12 +495,14 @@ private struct BlackjackDealerScene: View {
                     .overlay(Rectangle().strokeBorder(Arcade.green, lineWidth: 3))
                     .padding(6)
                 if wide {
-                    HStack(spacing: 12) {
-                        labels.frame(width: min(130, proxy.size.width * 0.28))
-                        BlackjackHandView(cards: dealer.cards, cardHeight: max(30, proxy.size.height - 40), maxWidth: proxy.size.width * 0.5)
-                            .frame(maxWidth: .infinity)
+                    // Todo centrado en el paño: letrero, cartas y suma.
+                    HStack(spacing: 16) {
+                        labels.frame(width: min(150, proxy.size.width * 0.3))
+                        BlackjackHandView(cards: dealer.cards, cardHeight: max(30, proxy.size.height - 40), maxWidth: proxy.size.width * 0.42)
                         totalBox.frame(width: 64)
                     }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 18)
                 } else {
                     VStack(spacing: 10) {
