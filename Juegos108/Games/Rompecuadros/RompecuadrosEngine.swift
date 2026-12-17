@@ -122,6 +122,8 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     private(set) var collapsing = false
 
     private var rng: SoloArcadeRandom
+    /// Cuántas veces se ha multiplicado: cada ronda gira las copias un poco distinto.
+    private var multiplicaciones = 0
     private var aimX: CGFloat?
     private var held: Set<SoloArcadeButton> = []
     private var time = 0.0
@@ -499,13 +501,18 @@ final class RompecuadrosEngine: SoloArcadeEngine {
     /// Cada bola en juego se vuelve `factor` bolas, abiertas en abanico.
     func multiply(by factor: Int) {
         guard !ballOnPaddle, factor > 1 else { return }
+        multiplicaciones += 1
+        // Desfase de esta ronda (ángulo dorado): así una copia nueva no sale por el mismo camino
+        // que una copia de la ronda anterior y las bolas no viajan encimadas.
+        let fase = (CGFloat(multiplicaciones) * 0.618).truncatingRemainder(dividingBy: 1)
+        let desfase = (fase - 0.5) * 0.28
         var extra: [RompecuadrosBall] = []
         for b in balls {
             for j in 1..<factor {
                 guard balls.count + extra.count < Self.maxBalls else { break }
                 let side: CGFloat = j.isMultiple(of: 2) ? -1 : 1
                 // Un poco de azar para que las copias no sigan el mismo camino que otras bolas.
-                let turn = side * 0.28 * CGFloat((j + 1) / 2) + CGFloat.random(in: -0.09...0.09, using: &rng)
+                let turn = side * 0.28 * CGFloat((j + 1) / 2) + desfase + CGFloat.random(in: -0.04...0.04, using: &rng)
                 let c = cos(turn), s = sin(turn)
                 let v = CGVector(dx: b.velocity.dx * c - b.velocity.dy * s, dy: b.velocity.dx * s + b.velocity.dy * c)
                 extra.append(RompecuadrosBall(position: b.position, velocity: v))
