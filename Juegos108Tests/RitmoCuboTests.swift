@@ -22,34 +22,35 @@ struct RitmoCuboTests {
     }
 
     private struct Clave: Hashable {
+        let cuadro: Int
         let y: Int, vy: Int
         let sosteniendo: Bool, guardado: Bool, enSuelo: Bool
         let usados: Set<Int>
     }
 
-    /// Busca si hay alguna forma de llegar al final tocando en cuadros de 1/60 s.
+    /// Busca (en profundidad, probando primero no tocar) si hay alguna forma de llegar al final
+    /// tocando en cuadros de 1/60 s. Recuerda los estados ya vistos para no repetirlos.
     private func sePuedePasar(_ nivel: RitmoCuboNivel, velocidad: Double) -> Bool {
         let meta = Double(nivel.largo - 2)
-        var estados: [(RitmoCuboFisica, Bool)] = [(RitmoCuboFisica(), false)]
-        while !estados.isEmpty {
-            var siguientes: [Clave: (RitmoCuboFisica, Bool)] = [:]
-            for (f, antes) in estados {
-                for dedo in [false, true] {
-                    var n = f
-                    if dedo && !antes { n.aprieta() }
-                    if !dedo { n.suelta() }
-                    for _ in 0..<4 {
-                        n.avanza(en: nivel, sosteniendo: dedo, velocidad: velocidad)
-                        if n.muerto { break }
-                    }
-                    if n.muerto { continue }
-                    if n.x >= meta { return true }
-                    let clave = Clave(y: Int((n.y * 24).rounded()), vy: Int((n.vy * 1.5).rounded()),
-                                      sosteniendo: dedo, guardado: n.guardado, enSuelo: n.enSuelo, usados: n.usados)
-                    if siguientes[clave] == nil { siguientes[clave] = (n, dedo) }
+        var vistos: Set<Clave> = []
+        var pila: [(RitmoCuboFisica, Bool, Int)] = [(RitmoCuboFisica(), false, 0)]
+        while let (f, antes, cuadro) = pila.popLast() {
+            let clave = Clave(cuadro: cuadro, y: Int((f.y * 24).rounded()), vy: Int((f.vy * 1.5).rounded()),
+                              sosteniendo: antes, guardado: f.guardado, enSuelo: f.enSuelo, usados: f.usados)
+            guard vistos.insert(clave).inserted else { continue }
+            // Se apila primero "tocar" para que se pruebe primero "no tocar".
+            for dedo in [true, false] {
+                var n = f
+                if dedo && !antes { n.aprieta() }
+                if !dedo { n.suelta() }
+                for _ in 0..<4 {
+                    n.avanza(en: nivel, sosteniendo: dedo, velocidad: velocidad)
+                    if n.muerto { break }
                 }
+                if n.muerto { continue }
+                if n.x >= meta { return true }
+                pila.append((n, dedo, cuadro + 1))
             }
-            estados = Array(siguientes.values)
         }
         return false
     }
