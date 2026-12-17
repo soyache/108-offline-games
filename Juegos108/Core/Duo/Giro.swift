@@ -214,7 +214,19 @@ final class Giro {
         }
     }
 
-    private var actual: UIInterfaceOrientation { escena?.effectiveGeometry.interfaceOrientation ?? .portrait }
+    private var actual: UIInterfaceOrientation {
+        guard let escena else { return .portrait }
+        let dicha = escena.effectiveGeometry.interfaceOrientation
+        guard #available(iOS 26.0, *) else { return dicha }
+        return Self.posicion(dicha, en: escena.effectiveGeometry.coordinateSpace.bounds.size)
+    }
+
+    /// Con el Duo plegado iOS gira la pantalla pero sigue diciendo que está de pie: manda la forma de la pantalla.
+    /// Sin ese dato la partida se giraba dos veces (iOS y `giroPropio`).
+    static func posicion(_ dicha: UIInterfaceOrientation, en size: CGSize) -> UIInterfaceOrientation {
+        guard size.width != size.height, (size.width > size.height) != dicha.isLandscape else { return dicha }
+        return dicha.isLandscape ? .portrait : .landscapeRight
+    }
 
     private var escena: UIWindowScene? {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

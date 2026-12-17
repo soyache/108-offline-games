@@ -115,6 +115,17 @@ struct CaraACaraTests {
         #expect(Giro.diferencia(de: .portrait, a: .portrait) == 0)
     }
 
+    @Test func laFormaDeLaPantallaCorrigeLaPosicionQueDiceElSistema() {
+        // Duo plegado: iOS acuesta la pantalla y sigue diciendo que está de pie.
+        #expect(Giro.posicion(.portrait, en: CGSize(width: 678, height: 466)) == .landscapeRight)
+        #expect(Giro.posicion(.landscapeLeft, en: CGSize(width: 466, height: 678)) == .portrait)
+        // Si coinciden, vale lo que dice el sistema.
+        #expect(Giro.posicion(.portrait, en: CGSize(width: 466, height: 678)) == .portrait)
+        #expect(Giro.posicion(.portraitUpsideDown, en: CGSize(width: 466, height: 678)) == .portraitUpsideDown)
+        #expect(Giro.posicion(.landscapeLeft, en: CGSize(width: 678, height: 466)) == .landscapeLeft)
+        #expect(Giro.posicion(.portrait, en: CGSize(width: 500, height: 500)) == .portrait)
+    }
+
     @Test func soloSeGiraLoQueTieneUnArriba() {
         #expect(partida(TanksModule.definition).sePuedeGirar)
         #expect(partida(CheckersModule.definition, bot: true).sePuedeGirar)
