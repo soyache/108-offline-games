@@ -638,11 +638,17 @@ final class RompecuadrosEngine: SoloArcadeEngine {
             }
         }
         if let banner, time < banner.until {
-            SoloArcadeDraw.banner(
-                ctx, at: CGPoint(x: Self.width / 2, y: Self.paddleY - 70),
-                title: banner.text, subtitle: banner.subtitle, size: 20,
-                color: isOver ? Arcade.red : Theme.accent
-            )
+            // Arriba, en la franja sobre el cuadro: así no tapa las bolas ni la paleta.
+            let color = isOver ? Arcade.red : Theme.accent
+            let strip = CGRect(x: 0, y: 0, width: Self.width, height: Self.wallTop)
+            ctx.fill(Path(strip), with: .color(.black))
+            ctx.stroke(Path(strip.insetBy(dx: 1.5, dy: 1.5)), with: .color(color), lineWidth: 3)
+            if let subtitle = banner.subtitle {
+                ctx.arcadeText(banner.text, size: 17, color: color, at: CGPoint(x: Self.width / 2, y: 16))
+                ctx.arcadeText(subtitle, size: 10, color: .white, at: CGPoint(x: Self.width / 2, y: 33))
+            } else {
+                ctx.arcadeText(banner.text, size: 20, color: color, at: CGPoint(x: Self.width / 2, y: Self.wallTop / 2))
+            }
         }
     }
 }
