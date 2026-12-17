@@ -6,7 +6,7 @@ enum Sfx: String, CaseIterable {
     // Menús
     case toque, seleccion, empezar, error
     // Tableros y cartas
-    case ficha, captura, corona, voltear, carta, par, trazo, caja, bandera, revelar, combinar
+    case ficha, captura, corona, voltear, carta, par, trazo, caja, bandera, revelar, combinar, fichas, veintiuno
     // Canchas
     case rebote, pared, gol, silbato, patada, atajada, dardo, diana
     // Batallas
@@ -34,6 +34,11 @@ enum Sfx: String, CaseIterable {
         case .bandera: return [sq(520, 780, 0, 0.06, 0.28), sq(780, 780, 0.06, 0.05, 0.22)]
         case .revelar: return [tri(420, 620, 0, 0.05, 0.6)]
         case .combinar: return [sq(300, 600, 0, 0.09, 0.3), tri(150, 300, 0, 0.1, 0.5)]
+        // Fichas de casino que chocan: dos clics secos y un tintineo.
+        case .fichas: return [noise(7000, 5000, 0, 0.025, 0.36), noise(6400, 4200, 0.05, 0.025, 0.3), sq(1480, 1480, 0.05, 0.06, 0.14, duty: 0.25)]
+        // Blackjack: escalera rápida que termina en un acorde largo.
+        case .veintiuno: return arpegio([64, 69, 73, 76, 81], step: 0.05, length: 0.09, 0.28, duty: 0.25)
+            + [sq(n(85), n(85), 0.25, 0.4, 0.28, hold: 0.5), tri(n(45), n(45), 0.25, 0.4, 0.7)]
 
         case .rebote: return [sq(480, 480, 0, 0.06, 0.34), tri(240, 200, 0, 0.06, 0.4)]
         case .pared: return [sq(240, 240, 0, 0.045, 0.28)]

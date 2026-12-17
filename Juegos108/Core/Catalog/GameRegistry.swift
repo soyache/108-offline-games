@@ -12,6 +12,7 @@ enum GameRegistry {
     static let duels: [GameDefinition] = [
         AirHockeyModule.definition,
         BattleshipModule.definition,
+        BlackjackModule.definition,
         CheckersModule.definition,
         ConnectFourModule.definition,
         DartsModule.definition,
