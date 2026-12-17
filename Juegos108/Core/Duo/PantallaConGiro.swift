@@ -18,7 +18,14 @@ final class PantallaConGiro<Content: View>: UIHostingController<Content> {
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        coordinator.animate(alongsideTransition: nil) { _ in Giro.shared.cambioDePantalla() }
+        // Girar no cambia el área; abrir o cerrar el Duo sí (se pasa a la otra pantalla).
+        let antes = view.bounds.width * view.bounds.height
+        let ahora = size.width * size.height
+        let seCerro = antes > 0 && ahora < antes * 0.75
+        let seAbrio = antes > 0 && ahora > antes / 0.75
+        coordinator.animate(alongsideTransition: nil) { _ in
+            Giro.shared.cambioDePantalla(seCerro: seCerro, seAbrio: seAbrio)
+        }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
