@@ -55,7 +55,11 @@ struct RompecuadrosView: View {
 
     init(session: GameSession) {
         self.session = session
-        _engine = State(initialValue: RompecuadrosEngine(paddleColor: session.players.first?.color ?? Arcade.cyan))
+        let engine = RompecuadrosEngine(paddleColor: session.players.first?.color ?? Arcade.cyan)
+        #if DEBUG
+        engine.demo = UserDefaults.standard.bool(forKey: "demoEnjambre")
+        #endif
+        _engine = State(initialValue: engine)
     }
 
     var body: some View {
