@@ -34,7 +34,8 @@ struct RitmoCuboTests {
         let meta = Double(nivel.largo - 2)
         var vistos: Set<Clave> = []
         var pila: [(RitmoCuboFisica, Bool, Int)] = [(RitmoCuboFisica(), false, 0)]
-        while let (f, antes, cuadro) = pila.popLast() {
+        while let tope = pila.popLast() {
+            let (f, antes, cuadro) = tope
             let clave = Clave(cuadro: cuadro, y: Int((f.y * 24).rounded()), vy: Int((f.vy * 1.5).rounded()),
                               sosteniendo: antes, guardado: f.guardado, enSuelo: f.enSuelo, usados: f.usados)
             guard vistos.insert(clave).inserted else { continue }
