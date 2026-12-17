@@ -6,7 +6,7 @@ import SwiftUI
 // - Un motor (`SoloArcadeEngine`) con coordenadas lógicas propias (`fieldSize`),
 //   independientes del tamaño de la pantalla. `SoloArcadeScreen` lo escala y centra.
 // - `SoloArcadeScreen` reparte cancha, marcador y controles según el pliegue del iPhone Duo.
-// - Controles táctiles reutilizables (`SoloArcadeKey`, `SoloArcadeDPad`, `SoloArcadeTrackpad`).
+// - Se juegan como consola (`Consola.swift`): cruceta y botones A/B, de bolsillo de pie o con mandos acostado.
 
 /// Botones virtuales que entienden los motores.
 enum SoloArcadeButton: Hashable, CaseIterable {

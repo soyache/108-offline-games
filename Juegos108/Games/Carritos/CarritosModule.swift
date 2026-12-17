@@ -10,7 +10,7 @@ enum CarritosModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Tu carrito va solo y cada vez más rápido. Cámbiate de carril con los botones o tocando la izquierda o la derecha de la carretera para esquivar los coches y camiones. Las monedas valen \(CarritosEngine.coinPoints) puntos y pasar rozando a un coche da \(CarritosEngine.nearMissPoints) extra. Un choque y se acaba.",
+        rules: "Tu carrito va solo y cada vez más rápido. Cámbiate de carril con la cruceta o tocando la izquierda o la derecha de la carretera para esquivar los coches y camiones. Las monedas valen \(CarritosEngine.coinPoints) puntos y pasar rozando a un coche da \(CarritosEngine.nearMissPoints) extra. Un choque y se acaba.",
         makeView: { session in AnyView(CarritosView(session: session)) },
         sprite: [
             "................................",
@@ -59,21 +59,6 @@ struct CarritosView: View {
     }
 
     var body: some View {
-        let tint = session.players.first?.color ?? Color(hex: 0xFF4D5E)
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Retro.magenta) { size in
-            // Nunca más anchos que su mitad: con el Duo cerrado la columna es angosta.
-            let key = min(size.soloArcadeKeySize(fraction: 0.62, min: 64, max: 120), max(44, size.width / 2 - 8))
-            HStack(spacing: 0) {
-                SoloArcadeKey(symbol: "chevron.left", caption: "Izquierda", diameter: key, tint: tint, accessibilityName: "Carril izquierdo") {
-                    engine.press(.left)
-                }
-                .frame(maxWidth: .infinity)
-                SoloArcadeKey(symbol: "chevron.right", caption: "Derecha", diameter: key, tint: tint, accessibilityName: "Carril derecho") {
-                    engine.press(.right)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Retro.magenta, mandos: ConsolaMandos(colorCruceta: session.players.first?.color ?? Color(hex: 0xFF4D5E)))
     }
 }

@@ -10,7 +10,7 @@ enum SerpienteModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Guía a la serpiente con las flechas o deslizando el dedo sobre la cancha. Cada manzana suma \(SerpienteEngine.foodPoints) puntos, te hace más larga y un poco más rápida. Cada 5 manzanas aparece una estrella dorada de \(SerpienteEngine.bonusPoints) puntos que desaparece en unos segundos. Si chocas con la pared o contigo, se acaba.",
+        rules: "Guía a la serpiente con la cruceta o deslizando el dedo sobre la cancha. Cada manzana suma \(SerpienteEngine.foodPoints) puntos, te hace más larga y un poco más rápida. Cada 5 manzanas aparece una estrella dorada de \(SerpienteEngine.bonusPoints) puntos que desaparece en unos segundos. Si chocas con la pared o contigo, se acaba.",
         makeView: { session in AnyView(SerpienteView(session: session)) }
     )
 }
@@ -25,14 +25,7 @@ struct SerpienteView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.green) { size in
-            SoloArcadeDPad(
-                engine: engine,
-                size: size.soloArcadeKeySize(fraction: 0.95, min: 120, max: 210),
-                tint: session.players.first?.color ?? Arcade.green
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.green, mandos: ConsolaMandos(colorCruceta: session.players.first?.color ?? Arcade.green))
     }
 }
 

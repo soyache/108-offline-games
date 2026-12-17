@@ -10,7 +10,7 @@ enum LadrillosModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Mueve la paleta deslizando el dedo sobre la cancha o sobre el panel de abajo, y toca para lanzar la pelota. Rompe todos los ladrillos para pasar de nivel; los de borde blanco aguantan dos golpes. Donde pegue la pelota en la paleta cambia el ángulo. Atrapa las cápsulas: A = paleta ancha, L = cámara lenta, M = multibola, + = vida extra. Tienes \(LadrillosEngine.startLives) vidas.",
+        rules: "Mueve la paleta deslizando el dedo sobre la cancha o con la cruceta, y toca la cancha o aprieta A para lanzar la pelota. Rompe todos los ladrillos para pasar de nivel; los de borde blanco aguantan dos golpes. Donde pegue la pelota en la paleta cambia el ángulo. Atrapa las cápsulas: A = paleta ancha, L = cámara lenta, M = multibola, + = vida extra. Tienes \(LadrillosEngine.startLives) vidas.",
         makeView: { session in AnyView(LadrillosView(session: session)) }
     )
 }
@@ -25,25 +25,11 @@ struct LadrillosView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.orange) { total in
-            let size = total.soloArcadeDeckHalf
-            SoloArcadeControlDeck(size: total) {
-                SoloArcadeTrackpad(hint: "Desliza para mover la paleta", tint: Arcade.orange) { fraction in
-                    engine.steer(by: fraction)
-                } onTap: {
-                    engine.launch()
-                }
-            } right: {
-                SoloArcadeKey(
-                    symbol: "arrow.up.circle",
-                    caption: "Lanzar",
-                    diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 86),
-                    tint: Arcade.red,
-                    accessibilityName: "Lanzar la pelota",
-                    onPress: { engine.launch() }
-                )
-            }
-        }
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.orange, mandos: ConsolaMandos(
+            colorCruceta: Arcade.orange,
+            nombreArriba: "Lanzar",
+            botones: [ConsolaBoton(boton: .action, letra: "A", texto: "Lanzar", color: Arcade.red)]
+        ))
     }
 }
 
