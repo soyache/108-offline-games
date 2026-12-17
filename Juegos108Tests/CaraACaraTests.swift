@@ -82,6 +82,31 @@ struct CaraACaraTests {
         #expect(giro.permitidas == .all)
     }
 
+    @Test func alCerrarYAbrirElDuoLaPartidaSeAcomoda() {
+        let giro = giro()
+        giro.empiezaPartida(en: .landscapeRight)
+        // Se cerró: de pie.
+        giro.cambioDePantalla(seCerro: true, seAbrio: false, en: .landscapeRight)
+        giro.quedaDePie(en: .landscapeRight)
+        #expect(giro.permitidas == .portrait)
+        // Se abrió: se suelta para que iOS acomode la pantalla de adentro, y se fija donde quedó.
+        giro.cambioDePantalla(seCerro: false, seAbrio: true, en: .portrait)
+        #expect(!giro.estaBloqueado)
+        giro.vuelveAFijar(en: .landscapeLeft)
+        #expect(giro.permitidas == .landscapeLeft)
+        // Sin partida no se fija nada.
+        giro.terminaPartida()
+        giro.cambioDePantalla(seCerro: true, seAbrio: false, en: .landscapeLeft)
+        giro.quedaDePie(en: .landscapeLeft)
+        giro.vuelveAFijar(en: .portrait)
+        #expect(giro.permitidas == .all)
+        // "Siempre acostado" manda aunque se cierre.
+        giro.modo = .horizontal
+        giro.empiezaPartida(en: .landscapeLeft)
+        giro.cambioDePantalla(seCerro: true, seAbrio: false, en: .landscapeLeft)
+        #expect(giro.permitidas == .landscapeLeft)
+    }
+
     @Test func siElSistemaNoGiraLaAppGiraLoQueFalta() {
         #expect(Giro.diferencia(de: .portrait, a: .landscapeRight) == 90)
         #expect(Giro.diferencia(de: .landscapeRight, a: .portrait) == -90)

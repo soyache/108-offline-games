@@ -67,6 +67,8 @@ final class Giro {
     private(set) var fija: UIInterfaceOrientationMask?
     /// Grados que la app gira la partida por su cuenta (0, 90 o -90).
     private(set) var giroPropio: Double = 0
+    /// Se cambió de pantalla a media partida y se espera a que iOS la acomode para volver a fijarla.
+    @ObservationIgnored private var reacomodando = false
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -85,6 +87,7 @@ final class Giro {
     }
 
     func terminaPartida() {
+        reacomodando = false
         fija = nil
         giroPropio = 0
         aplicar()
@@ -101,6 +104,20 @@ final class Giro {
         }
     }
 
+    /// Con el Duo cerrado a media partida: la partida pasa a vertical.
+    func quedaDePie(en actual: UIInterfaceOrientation) {
+        guard fija != nil else { return }
+        poner(.portrait, desde: actual)
+    }
+
+    /// Termina el reacomodo de `cambioDePantalla`: la partida se queda en la posición que puso iOS.
+    func vuelveAFijar(en actual: UIInterfaceOrientation) {
+        guard reacomodando else { return }
+        reacomodando = false
+        fija = Self.mascara(actual)
+        if let escena { avisar(escena) }
+    }
+
     /// Le pide al sistema la posición de `permitidas`. En los menús con el Duo abierto iOS no hace caso.
     func aplicar() {
         guard let escena else { return }
@@ -111,8 +128,39 @@ final class Giro {
 
     /// Al abrir o plegar el Duo iOS acomoda la pantalla por su cuenta: la partida se queda en la posición
     /// nueva, o vuelve a la elegida en Ajustes.
-    func cambioDePantalla() {
-        let actual = actual
+    ///
+    /// Con "Fijo al jugar" y una partida en curso:
+    /// - Al cerrar el Duo (`seCerro`) la partida pasa a vertical: la pantalla de afuera se agarra de pie, aunque
+    ///   adentro se estuviera jugando acostado.
+    /// - Al abrirlo (`seAbrio`) se suelta el bloqueo un momento para que iOS acomode la pantalla de adentro, y luego
+    ///   se vuelve a fijar ahí.
+    func cambioDePantalla(seCerro: Bool = false, seAbrio: Bool = false) {
+        cambioDePantalla(seCerro: seCerro, seAbrio: seAbrio, en: actual)
+    }
+
+    func cambioDePantalla(seCerro: Bool, seAbrio: Bool, en actual: UIInterfaceOrientation) {
+        if modo == .fijo, fija != nil || reacomodando {
+            if seCerro {
+                // Se espera a que iOS termine de pasar a la pantalla de afuera: antes rechaza el giro.
+                reacomodando = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    self.quedaDePie(en: self.actual)
+                }
+                return
+            }
+            if seAbrio {
+                fija = nil
+                giroPropio = 0
+                reacomodando = true
+                if let escena { avisar(escena) }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))
+                    self.vuelveAFijar(en: self.actual)
+                }
+                return
+            }
+        }
         guard let fija, !fija.contains(Self.mascara(actual)) else { return }
         giroPropio = 0
         empiezaPartida(en: actual)
