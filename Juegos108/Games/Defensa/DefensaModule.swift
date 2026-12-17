@@ -10,7 +10,7 @@ enum DefensaModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Una formación de naves baja poco a poco. Mueve tu nave deslizando el dedo sobre la cancha (dispara mientras tocas) o con el panel de abajo y el botón de disparo. Escóndete detrás de los escudos verdes, que se van rompiendo. Las de arriba valen más y el platillo rosa da puntos extra. Si la formación llega a la línea roja o te quedas sin naves, se acaba. Cada oleada es más rápida.",
+        rules: "Una formación de naves baja poco a poco. Mueve tu nave deslizando el dedo sobre la cancha (dispara mientras tocas) o con la cruceta y el botón A (arriba en la cruceta también dispara). Escóndete detrás de los escudos verdes, que se van rompiendo. Las de arriba valen más y el platillo rosa da puntos extra. Si la formación llega a la línea roja o te quedas sin naves, se acaba. Cada oleada es más rápida.",
         makeView: { session in AnyView(DefensaView(session: session)) }
     )
 }
@@ -25,24 +25,11 @@ struct DefensaView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue) { total in
-            let size = total.soloArcadeDeckHalf
-            SoloArcadeControlDeck(size: total) {
-                SoloArcadeTrackpad(hint: "Desliza para mover la nave", tint: Arcade.blue) { fraction in
-                    engine.steer(by: fraction)
-                }
-            } right: {
-                SoloArcadeKey(
-                    symbol: "scope",
-                    caption: "Disparar",
-                    diameter: size.soloArcadeKeySize(fraction: 0.55, min: 56, max: 86),
-                    tint: Arcade.magenta,
-                    accessibilityName: "Disparar",
-                    onPress: { engine.press(.action) },
-                    onRelease: { engine.release(.action) }
-                )
-            }
-        }
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue, mandos: ConsolaMandos(
+            colorCruceta: Arcade.cyan,
+            nombreArriba: "Disparar",
+            botones: [ConsolaBoton(boton: .action, letra: "A", texto: "Disparar", color: Arcade.magenta)]
+        ))
     }
 }
 

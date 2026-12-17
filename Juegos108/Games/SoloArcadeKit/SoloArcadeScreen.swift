@@ -22,93 +22,23 @@ final class SoloArcadeClock {
     }
 }
 
-/// Dónde va cada cosa: cancha, marcador y controles.
-///
-/// - iPhone Duo como laptop (pliegue horizontal): cancha arriba, controles abajo (como consola de bolsillo).
-/// - iPhone Duo como libro (pliegue vertical): marcador y controles a la izquierda, cancha a la derecha.
-/// - Sin pliegue, pantalla alta: marcador arriba, cancha al centro, controles abajo.
-/// - Sin pliegue, pantalla ancha: marcador y controles en una columna, cancha al lado.
-struct SoloArcadeLayoutPlan: Equatable {
-    var field: CGRect = .zero
-    var hud: CGRect = .zero
-    var controls: CGRect = .zero
-    /// Marcador en columna (true) o en una tira horizontal (false).
-    var hudVertical = false
-
-    /// Espacio libre arriba a la izquierda para el botón de salir de `GameHostView`.
-    static let exitButtonSpace: CGFloat = 66
-    static let hudStripHeight: CGFloat = 50
-    /// Con el Duo abierto sobra ancho: la tira crece para que los datos se lean de lejos.
-    static let roomyStripHeight: CGFloat = 74
-    static func stripHeight(width: CGFloat) -> CGFloat { width >= 600 ? roomyStripHeight : hudStripHeight }
-
-    /// `aspect` es ancho / alto de la cancha: en pantalla ancha, lo que la cancha no usa es para los controles.
-    /// `salir`: espacio para el botón de salir (casi nada si está en la barra lateral del Duo).
-    init(size: CGSize, fold: CGRect?, aspect: CGFloat? = nil, salir: CGFloat = Self.exitButtonSpace) {
-        let r = CGRect(origin: .zero, size: size)
-        guard size.width > 0, size.height > 0 else { return }
-        let gap: CGFloat = 10
-        let strip = Self.stripHeight(width: size.width)
-
-        if let fold, fold.intersects(r) {
-            if fold.isVerticalFold {
-                let left = CGRect(x: 0, y: 0, width: max(0, fold.minX), height: size.height)
-                let right = CGRect(x: fold.maxX, y: 0, width: max(0, size.width - fold.maxX), height: size.height)
-                column(in: left.insetBy(dx: gap, dy: 0), salir: salir)
-                field = right.insetBy(dx: gap, dy: gap)
-            } else {
-                let top = CGRect(x: 0, y: 0, width: size.width, height: max(0, fold.minY))
-                let bottom = CGRect(x: 0, y: fold.maxY, width: size.width, height: max(0, size.height - fold.maxY))
-                hud = CGRect(x: salir, y: 0, width: max(0, size.width - salir - gap), height: strip)
-                field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, top.maxY - hud.maxY - 4 - gap))
-                controls = bottom.insetBy(dx: gap * 1.5, dy: gap)
-            }
-            return
-        }
-
-        if size.height >= size.width * 1.1 {
-            hud = CGRect(x: salir, y: 0, width: max(0, size.width - salir - gap), height: strip)
-            let controlsHeight = min(max(size.height * 0.25, 150), 250)
-            controls = CGRect(x: gap, y: size.height - controlsHeight, width: size.width - gap * 2, height: controlsHeight - gap)
-            field = CGRect(x: gap, y: hud.maxY + 4, width: size.width - gap * 2, height: max(0, controls.minY - hud.maxY - 4 - gap))
-        } else {
-            let spare = aspect.map { size.width - gap * 3 - size.height * $0 } ?? size.width * 0.3
-            let columnWidth = min(max(spare, size.width * 0.3, 180), 320)
-            column(in: CGRect(x: gap, y: 0, width: columnWidth, height: size.height), salir: salir)
-            field = CGRect(x: columnWidth + gap * 2, y: gap, width: max(0, size.width - columnWidth - gap * 3), height: size.height - gap * 2)
-        }
-    }
-
-    /// Columna lateral: marcador arriba (debajo del botón de salir) y controles abajo.
-    private mutating func column(in rect: CGRect, salir: CGFloat) {
-        hudVertical = true
-        let top = rect.minY + salir
-        let hudHeight = min(max(rect.height * 0.36, 150), 260)
-        hud = CGRect(x: rect.minX, y: top, width: rect.width, height: min(hudHeight, max(0, rect.height - top)))
-        let controlsTop = hud.maxY + 8
-        controls = CGRect(x: rect.minX, y: controlsTop, width: rect.width, height: max(0, rect.maxY - controlsTop - 10))
-    }
-}
-
 /// Pantalla completa de un juego arcade de un jugador: cancha + marcador + controles,
 /// pausa automática al salir de la app y reporte del puntaje al terminar.
-struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
+///
+/// Se juega como consola (`Consola.swift`): de pie, cruceta y botones abajo de la pantalla;
+/// acostado, un mando a cada lado de la cancha.
+struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
     let session: GameSession
     let engine: Engine
     /// Color del marco de la cancha.
     var frameColor: Color
-    var controls: (CGSize) -> Controls
+    var mandos: ConsolaMandos
 
-    init(
-        session: GameSession,
-        engine: Engine,
-        frameColor: Color = Arcade.blue,
-        @ViewBuilder controls: @escaping (CGSize) -> Controls
-    ) {
+    init(session: GameSession, engine: Engine, frameColor: Color = Arcade.blue, mandos: ConsolaMandos) {
         self.session = session
         self.engine = engine
         self.frameColor = frameColor
-        self.controls = controls
+        self.mandos = mandos
     }
 
     @State private var clock = SoloArcadeClock()
@@ -122,9 +52,11 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let plan = SoloArcadeLayoutPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height),
-                                            salir: barraLateral ? 10 : SoloArcadeLayoutPlan.exitButtonSpace)
+            let plan = ConsolaPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height),
+                                   salir: barraLateral ? 10 : ConsolaPlan.exitButtonSpace)
             ZStack(alignment: .topLeading) {
+                ConsolaCuerpo(plan: plan)
+
                 field
                     .frame(width: plan.field.width, height: plan.field.height)
                     .position(x: plan.field.midX, y: plan.field.midY)
@@ -133,11 +65,23 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine, Controls: View>: View {
                     .frame(width: plan.hud.width, height: plan.hud.height)
                     .position(x: plan.hud.midX, y: plan.hud.midY)
 
-                controls(plan.controls.size)
-                    .frame(width: plan.controls.width, height: plan.controls.height)
-                    .position(x: plan.controls.midX, y: plan.controls.midY)
-                    .allowsHitTesting(running)
-                    .opacity(paused ? 0.5 : 1)
+                Group {
+                    if mandos.cruceta {
+                        ConsolaCruceta(
+                            tamano: plan.tamanoCruceta, color: mandos.colorCruceta,
+                            nombreArriba: mandos.nombreArriba, nombreAbajo: mandos.nombreAbajo,
+                            alApretar: { engine.press($0) }, alSoltar: { engine.release($0) }
+                        )
+                        .frame(width: plan.pad.width, height: plan.pad.height)
+                        .position(x: plan.pad.midX, y: plan.pad.midY)
+                    }
+                    ConsolaBotonera(engine: engine, botones: mandos.botones,
+                                    diametro: plan.tamanoBoton(cuantos: mandos.botones.count))
+                        .frame(width: plan.botones.width, height: plan.botones.height)
+                        .position(x: plan.botones.midX, y: plan.botones.midY)
+                }
+                .allowsHitTesting(running)
+                .opacity(paused ? 0.5 : 1)
             }
             .animation(.linear(duration: 0.14), value: plan)
         }
