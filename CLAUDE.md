@@ -62,8 +62,13 @@ La vista recibe un `GameSession`:
   devuelve `false` si salieron de la partida. Los relojes usan `session.activeTime(from:to:)`.
 - Dos jugadores nunca comparten color: crea la lista con `store.resolve([participantes])`.
 - Arcade de un jugador con controles (naves, paletas, laberintos…): usa `SoloArcadeScreen(session:engine:mandos:)` de
-  `Games/SoloArcadeKit`. Se juega como consola (`Consola.swift`): de pie, pantalla arriba y cruceta + botones A/B abajo;
-  acostado, cruceta en el mando izquierdo y botones en el derecho con la cancha en medio, aunque caiga sobre el pliegue.
+  `Games/SoloArcadeKit`. Se juega como consola (`Consola.swift`): de pie, pantalla arriba y controles abajo; acostado,
+  un mando a cada lado con la cancha en medio, aunque caiga sobre el pliegue. Elige los mandos según el juego
+  (`ConsolaMandos(tipo:)`), nunca una cruceta:
+  - `.palanca` + `botones`: se mueve en varias direcciones y además dispara o gira (naves, bloques).
+  - `.dosPalancas`: solo direcciones, sin botones; una palanca de cada lado para cualquier mano (laberinto, serpiente).
+  - `.deslizar("texto")`: solo va de lado; un área grande para deslizar y tocar (`padDrag`, `padTap`, `padDown` del motor).
+  - `.todoToca`: un solo botón; sin controles, toda la pantalla se toca (`press/release(.action)` y `fieldAim`).
 - Juegos en tiempo real: `TimelineView(.animation(paused: !session.isRunning))` + `Canvas`
   (`isRunning` es falso mientras se muestra "¿Salir de la partida?"; acota `dt` para no saltar al reanudar),
   con un motor `@MainActor final class` que hace `step(now:size:)` y `draw(_:size:)` (ver Pong).

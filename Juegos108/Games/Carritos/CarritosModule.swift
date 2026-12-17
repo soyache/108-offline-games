@@ -10,7 +10,7 @@ enum CarritosModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Tu carrito va solo y cada vez más rápido. Cámbiate de carril con la cruceta o tocando la izquierda o la derecha de la carretera para esquivar los coches y camiones. Las monedas valen \(CarritosEngine.coinPoints) puntos y pasar rozando a un coche da \(CarritosEngine.nearMissPoints) extra. Un choque y se acaba.",
+        rules: "Tu carrito va solo y cada vez más rápido. Cámbiate de carril tocando la izquierda o la derecha de la carretera o del área grande de los controles para esquivar los coches y camiones. Las monedas valen \(CarritosEngine.coinPoints) puntos y pasar rozando a un coche da \(CarritosEngine.nearMissPoints) extra. Un choque y se acaba.",
         makeView: { session in AnyView(CarritosView(session: session)) },
         sprite: [
             "................................",
@@ -59,6 +59,9 @@ struct CarritosView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Retro.magenta, mandos: ConsolaMandos(colorCruceta: session.players.first?.color ?? Color(hex: 0xFF4D5E)))
+        // Solo cambia de carril: un área grande, toca del lado hacia donde quieres ir.
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Retro.magenta,
+                         mandos: ConsolaMandos(tipo: .deslizar("Toca a la izquierda\no a la derecha"),
+                                               color: session.players.first?.color ?? Color(hex: 0xFF4D5E)))
     }
 }

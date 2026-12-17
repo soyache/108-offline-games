@@ -10,7 +10,7 @@ enum LaberintoModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Recorre el laberinto comiendo todos los puntos. Cuatro fantasmas te persiguen, cada uno a su manera. Las pastillas grandes los asustan por unos segundos: mientras estén azules puedes comértelos y cada uno vale el doble que el anterior. Muévete con la cruceta o deslizando el dedo; puedes elegir la vuelta antes de llegar a la esquina. Los túneles de los lados te llevan al otro extremo. Tienes \(LaberintoEngine.startLives) vidas.",
+        rules: "Recorre el laberinto comiendo todos los puntos. Cuatro fantasmas te persiguen, cada uno a su manera. Las pastillas grandes los asustan por unos segundos: mientras estén azules puedes comértelos y cada uno vale el doble que el anterior. Muévete con cualquiera de las dos palancas o deslizando el dedo; puedes elegir la vuelta antes de llegar a la esquina. Los túneles de los lados te llevan al otro extremo. Tienes \(LaberintoEngine.startLives) vidas.",
         makeView: { session in AnyView(LaberintoView(session: session)) }
     )
 }
@@ -25,7 +25,9 @@ struct LaberintoView: View {
     }
 
     var body: some View {
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue, mandos: ConsolaMandos(colorCruceta: Arcade.yellow))
+        // Sin botones: una palanca de cada lado, para jugar con la mano que quieras.
+        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue,
+                         mandos: ConsolaMandos(tipo: .dosPalancas, color: Arcade.yellow))
     }
 }
 

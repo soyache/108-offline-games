@@ -172,7 +172,10 @@ final class LadrillosEngine: SoloArcadeEngine {
         aimX = touching ? x * Self.width : nil
     }
 
-    /// Movimiento relativo desde el trackpad (fracción de su ancho).
+    func padDrag(by fraction: CGFloat) { steer(by: fraction) }
+    func padTap(x: CGFloat) { launch() }
+
+    /// Movimiento relativo desde el área de deslizar (fracción del ancho de la cancha).
     func steer(by fraction: CGFloat) {
         aimX = nil
         paddleX = clampPaddle(paddleX + fraction * Self.width * 1.35)

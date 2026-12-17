@@ -10,7 +10,7 @@ enum DefensaModule: GameModule {
         mode: .solo,
         category: .arcade,
         supportsBots: false,
-        rules: "Una formación de naves baja poco a poco. Mueve tu nave deslizando el dedo sobre la cancha (dispara mientras tocas) o con la cruceta y el botón A (arriba en la cruceta también dispara). Escóndete detrás de los escudos verdes, que se van rompiendo. Las de arriba valen más y el platillo rosa da puntos extra. Si la formación llega a la línea roja o te quedas sin naves, se acaba. Cada oleada es más rápida.",
+        rules: "Una formación de naves baja poco a poco. Mueve tu nave deslizando el dedo sobre la cancha (dispara mientras tocas) o con la palanca y el botón A (empujar la palanca hacia arriba también dispara). Escóndete detrás de los escudos verdes, que se van rompiendo. Las de arriba valen más y el platillo rosa da puntos extra. Si la formación llega a la línea roja o te quedas sin naves, se acaba. Cada oleada es más rápida.",
         makeView: { session in AnyView(DefensaView(session: session)) }
     )
 }
@@ -25,9 +25,11 @@ struct DefensaView: View {
     }
 
     var body: some View {
+        // Naves: palanca y botón. Con diagonales se puede disparar (arriba) sin dejar de moverse.
         SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.blue, mandos: ConsolaMandos(
-            colorCruceta: Arcade.cyan,
-            nombreArriba: "Disparar",
+            tipo: .palanca,
+            color: Arcade.cyan,
+            diagonales: true,
             botones: [ConsolaBoton(boton: .action, letra: "A", texto: "Disparar", color: Arcade.magenta)]
         ))
     }

@@ -25,8 +25,9 @@ final class SoloArcadeClock {
 /// Pantalla completa de un juego arcade de un jugador: cancha + marcador + controles,
 /// pausa automática al salir de la app y reporte del puntaje al terminar.
 ///
-/// Se juega como consola (`Consola.swift`): de pie, cruceta y botones abajo de la pantalla;
-/// acostado, un mando a cada lado de la cancha.
+/// Se juega como consola (`Consola.swift`): de pie, los controles van abajo de la pantalla;
+/// acostado, un mando a cada lado de la cancha. Cada juego elige sus controles con `ConsolaMandos`:
+/// palanca + botones, dos palancas, un área grande para deslizar, o nada (toda la pantalla se toca).
 struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
     let session: GameSession
     let engine: Engine
@@ -45,6 +46,7 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
     @State private var paused = false
     @State private var swipeAnchor: CGPoint?
     @State private var didSwipe = false
+    @State private var tocandoTodo = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.barraLateral) private var barraLateral
 
@@ -53,8 +55,26 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
     var body: some View {
         GeometryReader { proxy in
             let plan = ConsolaPlan(size: proxy.size, fold: proxy.foldFrame, aspect: engine.fieldSize.width / max(1, engine.fieldSize.height),
-                                   salir: barraLateral ? 10 : ConsolaPlan.exitButtonSpace)
+                                   salir: barraLateral ? 10 : ConsolaPlan.exitButtonSpace,
+                                   sinControles: mandos.tipo == .todoToca)
             ZStack(alignment: .topLeading) {
+                if mandos.tipo == .todoToca {
+                    // Un solo botón: se juega tocando donde sea, también fuera de la cancha.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { _ in
+                                    guard running, !tocandoTodo else { return }
+                                    tocandoTodo = true
+                                    engine.press(.action)
+                                }
+                                .onEnded { _ in
+                                    tocandoTodo = false
+                                    engine.release(.action)
+                                }
+                        )
+                }
                 ConsolaCuerpo(plan: plan)
 
                 field
@@ -65,23 +85,9 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
                     .frame(width: plan.hud.width, height: plan.hud.height)
                     .position(x: plan.hud.midX, y: plan.hud.midY)
 
-                Group {
-                    if mandos.cruceta {
-                        ConsolaCruceta(
-                            tamano: plan.tamanoCruceta, color: mandos.colorCruceta,
-                            nombreArriba: mandos.nombreArriba, nombreAbajo: mandos.nombreAbajo,
-                            alApretar: { engine.press($0) }, alSoltar: { engine.release($0) }
-                        )
-                        .frame(width: plan.pad.width, height: plan.pad.height)
-                        .position(x: plan.pad.midX, y: plan.pad.midY)
-                    }
-                    ConsolaBotonera(engine: engine, botones: mandos.botones,
-                                    diametro: plan.tamanoBoton(cuantos: mandos.botones.count))
-                        .frame(width: plan.botones.width, height: plan.botones.height)
-                        .position(x: plan.botones.midX, y: plan.botones.midY)
-                }
-                .allowsHitTesting(running)
-                .opacity(paused ? 0.5 : 1)
+                Group { controles(plan) }
+                    .allowsHitTesting(running)
+                    .opacity(paused ? 0.5 : 1)
             }
             .animation(.linear(duration: 0.14), value: plan)
         }
@@ -97,6 +103,46 @@ struct SoloArcadeScreen<Engine: SoloArcadeEngine>: View {
             // Un botón apretado al abrirse un aviso no debe quedarse trabado.
             if !running { SoloArcadeButton.allCases.forEach(engine.release) }
         }
+    }
+
+    // MARK: Controles
+
+    @ViewBuilder private func controles(_ plan: ConsolaPlan) -> some View {
+        switch mandos.tipo {
+        case .palanca:
+            palanca(en: plan.pad)
+            ConsolaBotonera(engine: engine, botones: mandos.botones, diametro: plan.tamanoBoton(cuantos: mandos.botones.count))
+                .frame(width: plan.botones.width, height: plan.botones.height)
+                .position(x: plan.botones.midX, y: plan.botones.midY)
+        case .dosPalancas:
+            palanca(en: plan.zonasDePalancas.0)
+            palanca(en: plan.zonasDePalancas.1)
+        case .deslizar(let texto):
+            if plan.forma == .bolsillo {
+                deslizador(texto, en: plan.controles)
+            } else {
+                // Una de cada lado: la izquierda vale por la mitad izquierda y la derecha por la derecha.
+                deslizador(texto, en: plan.pad.insetBy(dx: 8, dy: 8), tramo: 0...0.5)
+                deslizador(texto, en: plan.botones.insetBy(dx: 8, dy: 8), tramo: 0.5...1)
+            }
+        case .todoToca:
+            EmptyView()
+        }
+    }
+
+    private func palanca(en rect: CGRect) -> some View {
+        ConsolaPalanca(color: mandos.color, diagonales: mandos.diagonales,
+                       alApretar: { engine.press($0) }, alSoltar: { engine.release($0) })
+            .frame(width: max(0, rect.width), height: max(0, rect.height))
+            .position(x: rect.midX, y: rect.midY)
+    }
+
+    private func deslizador(_ texto: String, en rect: CGRect, tramo: ClosedRange<CGFloat> = 0...1) -> some View {
+        ConsolaDeslizador(texto: texto, color: mandos.color,
+                          alDeslizar: { engine.padDrag(by: $0) }, alTocar: { engine.padTap(x: $0) },
+                          alBajar: { engine.padDown(x: $0) }, tramo: tramo)
+            .frame(width: max(0, rect.width), height: max(0, rect.height))
+            .position(x: rect.midX, y: rect.midY)
     }
 
     // MARK: Cancha
