@@ -170,10 +170,19 @@ struct RitmoCuboTests {
         #expect(e.fase == .presentando)
         e.simula(segundos: RitmoCuboEngine.presentacion + 0.1)
         #expect(e.fase == .corriendo)
-        e.simula(segundos: 3)
+        // Corre hasta el primer choque (sin tocar choca con el primer pico).
+        var cuadros = 0
+        while e.fase != .chocando && cuadros < 180 {
+            e.update(dt: 1.0 / 60)
+            cuadros += 1
+        }
+        #expect(e.fase == .chocando)
         #expect(e.vidas == RitmoCuboEngine.vidasIniciales - 1)
         #expect(e.score > 0)
-        e.simula(segundos: RitmoCuboEngine.pausaChoque + 1)
+        // Revive tras la pausa; al revivir la presentación es corta, así que se mira justo después
+        // para no contar un segundo choque.
+        e.simula(segundos: RitmoCuboEngine.pausaChoque + 0.1)
+        #expect(e.fase == .presentando)
         #expect(e.intentoNivel == 2)
         #expect(e.fisica.x <= 12)
     }
