@@ -67,6 +67,8 @@ final class Giro {
     private(set) var fija: UIInterfaceOrientationMask?
     /// Grados que la app gira la partida por su cuenta (0, 90 o -90).
     private(set) var giroPropio: Double = 0
+    /// Si con `giroPropio` la partida debe quedar acostada.
+    private(set) var acostadaDeseada = false
     /// Se cambió de pantalla a media partida y se espera a que iOS la acomode para volver a fijarla.
     @ObservationIgnored private var reacomodando = false
     @ObservationIgnored private let defaults: UserDefaults
@@ -182,7 +184,15 @@ final class Giro {
         guard fija == Self.mascara(posicion), let escena else { return }
         fija = Self.mascara(actual)
         giroPropio = Self.diferencia(de: actual, a: posicion)
+        acostadaDeseada = posicion.isLandscape
         avisar(escena)
+    }
+
+    /// Giro propio para un espacio de este tamaño. A veces iOS avisa que no gira y aun así gira (el Duo
+    /// cerrado): si el espacio ya tiene la forma pedida no se gira otra vez, o la partida queda de cabeza.
+    func giroNecesario(para tamano: CGSize) -> Double {
+        guard giroPropio != 0, tamano.width > 0, tamano.height > 0 else { return 0 }
+        return (tamano.width > tamano.height) == acostadaDeseada ? 0 : giroPropio
     }
 
     /// De pie si está acostada, y al revés.

@@ -39,6 +39,7 @@ enum GameRegistry {
         MemoryMatchModule.definition,
         Merge2048Module.definition,
         MinesweeperModule.definition,
+        RitmoCuboModule.definition,
         RompecuadrosModule.definition,
         SaltoPixelModule.definition,
         SerpienteModule.definition,
