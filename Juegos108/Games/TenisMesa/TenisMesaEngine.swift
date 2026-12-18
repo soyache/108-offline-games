@@ -83,6 +83,8 @@ final class TenisMesaEngine {
     private var remate: (player: Int, at: TimeInterval)?
     private var ultimoPunto: Int?
     private var botError: [CGFloat] = [0, 0]
+    /// El bot ya se alineó y está empujando la pelota del saque.
+    private var botSacando = [false, false]
     private var trail: [CGPoint] = []
     /// Chispas de golpes y puntos, en coordenadas de pantalla.
     private let fx = Chispas()
@@ -235,6 +237,7 @@ final class TenisMesaEngine {
         trail.removeAll()
         rallyHits = 0
         lastHitter = nil
+        botSacando = [false, false]
         refreshBotErrors()
     }
 
@@ -418,12 +421,15 @@ final class TenisMesaEngine {
         case .punto:
             t = CGPoint(x: L * 0.1, y: W / 2)
         case .saque:
-            if marcador.saca != i || clock - faseDesde < 0.9 {
+            if marcador.saca != i || clock - faseDesde < 0.6 {
                 t = CGPoint(x: L * 0.1, y: marcador.saca == i ? ball.y + botError[i] * 0.3 : W / 2)
             } else {
                 let behind = bu - ballRadius - halfThickness - W * 0.06
-                if me.x <= behind + 2, abs(me.y - ball.y - botError[i] * 0.3) < halfLength * 0.4 {
-                    // Alineado: empujar a través de la pelota.
+                if !botSacando[i], me.x <= behind + 2, abs(me.y - ball.y - botError[i] * 0.3) < halfLength * 0.4 {
+                    botSacando[i] = true
+                }
+                if botSacando[i] {
+                    // Alineado: empujar a través de la pelota sin detenerse.
                     t = CGPoint(x: bu + W * 0.2, y: ball.y + botSwipe(i, d, from: ball.y))
                 } else {
                     t = CGPoint(x: min(me.x, behind), y: ball.y + botError[i] * 0.3)

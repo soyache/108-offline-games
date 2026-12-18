@@ -171,6 +171,25 @@ struct TenisMesaFisicaTests {
         #expect(e.marcador.puntos == [0, 1])
     }
 
+    @Test(arguments: [CGSize(width: 400, height: 800), CGSize(width: 390, height: 600), CGSize(width: 800, height: 400)])
+    func botServesRightAway(size: CGSize) {
+        for d in [BotDifficulty.easy, .medium, .hard] {
+            let players = ProfileStore(fileURL: nil).resolve([.guest(1), .bot(d)])
+            let e = TenisMesaEngine(players: players, firstServer: 1)
+            var now = Date(timeIntervalSince1970: 0)
+            e.step(now: now, size: size)
+            var frames = 0
+            while e.fase == .saque && frames < 600 {
+                now += 1.0 / 60
+                e.step(now: now, size: size)
+                frames += 1
+            }
+            // Saca en poco más de un segundo, no al saque automático de los 6 s.
+            #expect(frames < 90, "\(d) \(size): \(frames) cuadros")
+            #expect(e.vel.dx < 0) // hacia el jugador 0
+        }
+    }
+
     @Test func hardBotBeatsEasyBot() {
         let players = ProfileStore(fileURL: nil).resolve([.bot(.hard), .bot(.easy)])
         var run = start(players)
