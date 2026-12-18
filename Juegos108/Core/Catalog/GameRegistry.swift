@@ -24,6 +24,7 @@ enum GameRegistry {
         RPSModule.definition,
         ReversiModule.definition,
         TanksModule.definition,
+        TenisMesaModule.definition,
         TicTacToeModule.definition,
     ]
 
