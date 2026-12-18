@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Dibujo de Ritmo Cubo en la cancha de 480 x 360: fondo que late, piso, obstáculos y el cubo.
+/// Dibujo de Ritmo Cubo en la cancha (480 de ancho, 360 o más de alto): fondo que late, piso, obstáculos y el cubo.
 @MainActor
 struct RitmoCuboRenderer {
     let engine: RitmoCuboEngine
 
     private var c: CGFloat { RitmoCuboEngine.casilla }
     private var nivel: RitmoCuboNivel { engine.nivel }
+    private var piso: CGFloat { engine.piso }
+    /// Arriba de la zona de juego (en la cancha más baja, el borde de arriba).
+    private var tope: CGFloat { engine.piso - 300 }
 
     /// Pulso del fondo, como un bombo a 128 golpes por minuto (0…1).
     private var pulso: Double {
@@ -18,6 +21,11 @@ struct RitmoCuboRenderer {
 
     func draw(_ ctx: GraphicsContext, size: CGSize) {
         ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+        if tope > 0 {
+            // De pie sobra cielo: estrellas que pasan lento.
+            SoloArcadeDraw.starfield(ctx, size: CGSize(width: size.width, height: tope + 60), count: Int(tope / 8),
+                                     seed: 7, time: engine.tiempo)
+        }
         drawFondo(ctx, size: size)
         drawPiso(ctx, size: size)
         drawObjetos(ctx, size: size)
@@ -42,7 +50,7 @@ struct RitmoCuboRenderer {
             for fila in 0..<4 {
                 // Patrón fijo por columna para que no parpadee.
                 if (columna * 7 + fila * 3) % 5 == 0 {
-                    let r = CGRect(x: x + 6, y: CGFloat(fila) * lado - 20, width: lado - 12, height: lado - 12)
+                    let r = CGRect(x: x + 6, y: tope + CGFloat(fila) * lado - 20, width: lado - 12, height: lado - 12)
                     ctx.stroke(Path(r), with: .color(color), lineWidth: 3)
                 }
             }
@@ -51,13 +59,12 @@ struct RitmoCuboRenderer {
         }
         // Líneas del horizonte que laten.
         for k in 1...3 {
-            let y = RitmoCuboEngine.piso - CGFloat(k) * 12 * CGFloat(1 + pulso * 0.4)
+            let y = piso - CGFloat(k) * 12 * CGFloat(1 + pulso * 0.4)
             ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 2)), with: .color(nivel.colorOscuro))
         }
     }
 
     private func drawPiso(_ ctx: GraphicsContext, size: CGSize) {
-        let piso = RitmoCuboEngine.piso
         ctx.fill(Path(CGRect(x: 0, y: piso, width: size.width, height: size.height - piso)), with: .color(nivel.colorOscuro))
         // Losas que corren con el cubo.
         let corrido = CGFloat(engine.camara) * c
@@ -171,8 +178,8 @@ struct RitmoCuboRenderer {
         guard x < size.width + 20 else { return }
         let lado: CGFloat = 10
         var fila = 0
-        var y = RitmoCuboEngine.piso - lado
-        while y > 0 {
+        var y = piso - lado
+        while y > tope {
             for k in 0..<2 where (fila + k).isMultiple(of: 2) {
                 ctx.fill(Path(CGRect(x: x + CGFloat(k) * lado, y: y, width: lado, height: lado)), with: .color(.white))
             }
@@ -209,7 +216,7 @@ struct RitmoCuboRenderer {
 
     /// Barra de avance arriba.
     private func drawBarra(_ ctx: GraphicsContext, size: CGSize) {
-        let marco = CGRect(x: size.width / 2 - 120, y: 10, width: 240, height: 10)
+        let marco = CGRect(x: size.width / 2 - 120, y: tope + 10, width: 240, height: 10)
         ctx.fill(Path(marco), with: .color(.black))
         ctx.stroke(Path(marco), with: .color(.white), lineWidth: 2)
         let lleno = CGRect(x: marco.minX + 3, y: marco.minY + 3, width: (marco.width - 6) * CGFloat(engine.avance), height: marco.height - 6)
@@ -219,7 +226,7 @@ struct RitmoCuboRenderer {
     // MARK: Textos
 
     func drawText(_ ctx: GraphicsContext, size: CGSize) {
-        ctx.arcadeText("\(Int(engine.avance * 100))%", size: 13, color: .white, at: CGPoint(x: size.width / 2 + 136, y: 15), anchor: .leading)
+        ctx.arcadeText("\(Int(engine.avance * 100))%", size: 13, color: .white, at: CGPoint(x: size.width / 2 + 136, y: tope + 15), anchor: .leading)
 
         for l in engine.letreros where engine.tiempo >= l.nace {
             let edad = engine.tiempo - l.nace
@@ -227,7 +234,7 @@ struct RitmoCuboRenderer {
             ctx.arcadeText(l.texto, size: 17, color: l.color, at: q)
         }
 
-        let medio = CGPoint(x: size.width / 2, y: 120)
+        let medio = CGPoint(x: size.width / 2, y: tope + 120)
         switch engine.fase {
         case .presentando:
             if engine.intentoNivel == 1 {
@@ -244,8 +251,8 @@ struct RitmoCuboRenderer {
             SoloArcadeDraw.banner(ctx, at: medio, title: "FIN DEL JUEGO", subtitle: "\(engine.score) PUNTOS", size: 27, color: Arcade.red)
         case .corriendo:
             if !engine.yaSalto && engine.nivel.numero == 1 && engine.vuelta == 1 && Int(engine.tiempo * 2.5).isMultiple(of: 2) {
-                ctx.arcadeText("TOCA DONDE SEA PARA SALTAR", size: 17, color: Arcade.yellow, at: CGPoint(x: size.width / 2, y: 66))
-                ctx.arcadeText("MANTÉN Y SALTA SIN PARAR", size: 13, color: .white, at: CGPoint(x: size.width / 2, y: 90))
+                ctx.arcadeText("TOCA DONDE SEA PARA SALTAR", size: 17, color: Arcade.yellow, at: CGPoint(x: size.width / 2, y: tope + 66))
+                ctx.arcadeText("MANTÉN Y SALTA SIN PARAR", size: 13, color: .white, at: CGPoint(x: size.width / 2, y: tope + 90))
             }
         }
     }

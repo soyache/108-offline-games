@@ -59,7 +59,13 @@ struct RitmoCuboView: View {
     }
 
     var body: some View {
-        // Un solo toque: sin controles, toda la pantalla salta.
-        SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.magenta, mandos: ConsolaMandos(tipo: .todoToca))
+        GeometryReader { proxy in
+            // De pie la cancha crece hacia arriba para llenar la pantalla (le resta el marcador de arriba).
+            let alto = RitmoCuboEngine.alto(para: CGSize(width: proxy.size.width - 38, height: proxy.size.height - 96))
+            let _ = engine.ajusta(alto: alto)
+            // Un solo toque: sin controles, toda la pantalla salta.
+            SoloArcadeScreen(session: session, engine: engine, frameColor: Arcade.magenta, mandos: ConsolaMandos(tipo: .todoToca))
+                .id(alto)
+        }
     }
 }

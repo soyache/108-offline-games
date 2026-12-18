@@ -35,11 +35,27 @@ final class RitmoCuboEngine: SoloArcadeEngine {
 
     // MARK: Cancha (unidades lógicas)
 
-    let fieldSize = CGSize(width: 480, height: 360)
+    /// Siempre 480 de ancho; de pie la cancha crece hacia arriba (más cielo) para llenar la pantalla.
+    var fieldSize: CGSize { CGSize(width: Self.ancho, height: altoCancha) }
+    private(set) var altoCancha: CGFloat = RitmoCuboEngine.altoMinimo
+    static let ancho: CGFloat = 480
+    static let altoMinimo: CGFloat = 360
+    static let altoMaximo: CGFloat = 780
     /// Puntos por casilla.
     static let casilla: CGFloat = 30
-    /// Altura del piso en la cancha.
-    static let piso: CGFloat = 300
+    /// Altura del piso en la cancha: deja 60 de suelo abajo.
+    var piso: CGFloat { altoCancha - 60 }
+
+    /// Alto de la cancha para que llene un espacio de este tamaño (en múltiplos de una casilla).
+    static func alto(para espacio: CGSize) -> CGFloat {
+        guard espacio.width > 0, espacio.height > 0 else { return altoMinimo }
+        let alto = ancho * espacio.height / espacio.width
+        return min(altoMaximo, max(altoMinimo, (alto / casilla).rounded(.down) * casilla))
+    }
+
+    func ajusta(alto: CGFloat) {
+        altoCancha = min(Self.altoMaximo, max(Self.altoMinimo, alto))
+    }
     /// Casillas que se ven detrás del cubo.
     static let detras: Double = 4
 
@@ -306,7 +322,7 @@ final class RitmoCuboEngine: SoloArcadeEngine {
 
     /// Punto del mundo (casillas) en la cancha.
     func punto(x: Double, y: Double) -> CGPoint {
-        CGPoint(x: CGFloat(x - camara) * Self.casilla, y: Self.piso - CGFloat(y) * Self.casilla)
+        CGPoint(x: CGFloat(x - camara) * Self.casilla, y: piso - CGFloat(y) * Self.casilla)
     }
 
     // MARK: Para pruebas

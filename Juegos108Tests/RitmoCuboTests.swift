@@ -224,4 +224,14 @@ struct RitmoCuboTests {
         e.fieldAim(x: 0.6, touching: false)
         #expect(!e.sosteniendo)
     }
+
+    @Test func dePieLaCanchaCreceHaciaArribaYElPisoBaja() {
+        #expect(RitmoCuboEngine.alto(para: CGSize(width: 800, height: 400)) == RitmoCuboEngine.altoMinimo)
+        let alto = RitmoCuboEngine.alto(para: CGSize(width: 360, height: 600))
+        #expect(alto > 700 && alto <= RitmoCuboEngine.altoMaximo)
+        let e = RitmoCuboEngine(colorJugador: .red)
+        e.ajusta(alto: alto)
+        #expect(e.fieldSize == CGSize(width: 480, height: alto))
+        #expect(e.punto(x: e.fisica.x, y: 0).y == alto - 60)
+    }
 }

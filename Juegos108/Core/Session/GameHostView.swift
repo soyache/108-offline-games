@@ -80,7 +80,7 @@ private struct MesaDeJuego: View {
             AppBackground()
             GeometryReader { proxy in
                 // Medio doblado cada mitad va de un lado del pliegue: ahí no se gira.
-                let giro = session.sePuedeGirar && proxy.foldFrame == nil ? Giro.shared.giroPropio : 0
+                let giro = session.sePuedeGirar && proxy.foldFrame == nil ? Giro.shared.giroNecesario(para: proxy.size) : 0
                 // Los marcos van siempre (vacíos sin giro) para no reiniciar la partida al girarla.
                 mesa
                     .rotationEffect(.degrees(session.giroDelTurno))
@@ -147,7 +147,7 @@ struct ResultOverlay: View {
             if celebra { ConfetiPixel() }
 
             GeometryReader { proxy in
-                let giro = session.sePuedeGirar ? Giro.shared.giroPropio : 0
+                let giro = session.sePuedeGirar ? Giro.shared.giroNecesario(para: proxy.size) : 0
                 let acostada = (proxy.size.width > proxy.size.height) == (giro == 0)
                 Girado(grados: giro + session.giroDelResultado(acostada: acostada)) {
                     tarjeta.frame(maxWidth: .infinity, maxHeight: .infinity)
