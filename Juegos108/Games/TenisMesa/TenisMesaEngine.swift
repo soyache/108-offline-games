@@ -70,8 +70,6 @@ final class TenisMesaEngine {
     private(set) var spin: CGFloat = 0
     private(set) var paddle = [CGPoint.zero, CGPoint.zero]
     private(set) var paddleVel = [CGVector.zero, CGVector.zero]
-    /// Inclinación de la cara de la raqueta (radianes): sigue al movimiento de lado.
-    private(set) var tilt: [CGFloat] = [0, 0]
     private(set) var rallyHits = 0
     private var prevPaddle = [CGPoint.zero, CGPoint.zero]
     private var grabbed: [ObjectIdentifier?] = [nil, nil]
@@ -97,8 +95,10 @@ final class TenisMesaEngine {
     // MARK: Medidas
 
     var ballRadius: CGFloat { max(7, W * 0.024) }
-    var halfLength: CGFloat { W * 0.11 }
-    var halfThickness: CGFloat { max(6, L * 0.011) }
+    /// Radio de la cabeza redonda de la raqueta.
+    var paddleRadius: CGFloat { W * 0.1 }
+    var halfLength: CGFloat { paddleRadius }
+    var halfThickness: CGFloat { paddleRadius }
     var baseSpeed: CGFloat { L * 0.62 }
     var maxSpeed: CGFloat { L * 2.3 }
     /// Aun con la raqueta quieta, la pelota vuelve con al menos esta velocidad hacia el rival.
@@ -254,34 +254,13 @@ final class TenisMesaEngine {
     private func collide(_ i: Int, at P: CGPoint) {
         if fase == .punto { return }
         if fase == .saque && i != marcador.saca { return }
-        let r = ballRadius, hT = halfThickness, hL = halfLength
-        // Ejes de la raqueta: `f` es la cara que mira al rival, `t` va a lo largo.
-        let f = CGVector(dx: forward(i) * cos(tilt[i]), dy: sin(tilt[i]))
-        let t = CGVector(dx: -f.dy, dy: f.dx)
+        let r = ballRadius, R = paddleRadius
+        // La cabeza es redonda: rebota según dónde le pegue, como una raqueta vista desde arriba.
         let rel = CGVector(dx: ball.x - P.x, dy: ball.y - P.y)
-        let a = tmDot(rel, f), b = tmDot(rel, t)
-        let ca = tmClamp(a, -hT, hT), cb = tmClamp(b, -hL, hL)
-        let da = a - ca, db = b - cb
-        let dist = hypot(da, db)
-        guard dist < r else { return }
-
-        var n: CGVector
-        let faceHit: Bool
-        if dist > 0.0001 {
-            n = CGVector(dx: (da * f.dx + db * t.dx) / dist, dy: (da * f.dy + db * t.dy) / dist)
-            ball = CGPoint(x: P.x + f.dx * ca + t.dx * cb + n.dx * r, y: P.y + f.dy * ca + t.dy * cb + n.dy * r)
-            faceHit = abs(da) / dist > 0.7
-        } else {
-            // El centro quedó dentro: sale por la cara más cercana.
-            let side: CGFloat = a >= 0 ? 1 : -1
-            n = CGVector(dx: f.dx * side, dy: f.dy * side)
-            ball = CGPoint(x: P.x + f.dx * side * (hT + r) + t.dx * b, y: P.y + f.dy * side * (hT + r) + t.dy * b)
-            faceHit = true
-        }
-        if faceHit {
-            // La cara es apenas curva: pegar cerca de la punta abre el ángulo.
-            n = tmNormalize(CGVector(dx: n.dx + t.dx * (cb / hL) * 0.22, dy: n.dy + t.dy * (cb / hL) * 0.22))
-        }
+        let dist = hypot(rel.dx, rel.dy)
+        guard dist < r + R else { return }
+        let n = dist > 0.0001 ? CGVector(dx: rel.dx / dist, dy: rel.dy / dist) : CGVector(dx: forward(i), dy: 0)
+        ball = CGPoint(x: P.x + n.dx * (r + R), y: P.y + n.dy * (r + R))
 
         let pv = paddleVel[i]
         let vr = CGVector(dx: vel.dx - pv.dx, dy: vel.dy - pv.dy)
@@ -365,9 +344,9 @@ final class TenisMesaEngine {
     /// Cada raqueta se queda en su mitad, sin tocar la red.
     private func clampPaddle(_ p: CGPoint, _ i: Int) -> CGPoint {
         let hT = halfThickness
-        let gap = ballRadius * 2 + hT
-        let lo = i == 0 ? hT : L / 2 + gap
-        let hi = i == 0 ? L / 2 - gap : L - hT
+        let gap = ballRadius + hT
+        let lo = i == 0 ? 0 : L / 2 + gap
+        let hi = i == 0 ? L / 2 - gap : L
         return CGPoint(x: tmClamp(p.x, lo, hi), y: tmClamp(p.y, halfLength * 0.3, W - halfLength * 0.3))
     }
 
@@ -402,9 +381,6 @@ final class TenisMesaEngine {
             paddle[i] = next
             let v = CGVector(dx: (next.x - prevPaddle[i].x) / dt, dy: (next.y - prevPaddle[i].y) / dt)
             paddleVel[i] = v
-            // Al barrer de lado, la cara se inclina hacia ese lado.
-            let target = tmClamp(v.dy / (W * 6), -0.4, 0.4)
-            tilt[i] += (target - tilt[i]) * min(1, dt * 14)
         }
     }
 
@@ -541,21 +517,32 @@ final class TenisMesaEngine {
             ctx.fill(Path(fieldRect(u0: L / 2 - netT / 2, u1: L / 2 + netT / 2, v0: v0, v1: v0 + W / CGFloat(cells))), with: .color(.white.opacity(0.85)))
         }
 
-        // Raquetas: hoja del color del jugador y mango hacia su fondo.
-        let hT = halfThickness, hL = halfLength
+        // Raquetas vistas desde arriba: cabeza redonda y mango hacia el fondo de su dueño.
+        let R = paddleRadius, borde = max(3, R * 0.12)
         for i in 0..<2 {
             let P = paddle[i]
-            let f = CGVector(dx: forward(i) * cos(tilt[i]), dy: sin(tilt[i]))
-            let t = CGVector(dx: -f.dy, dy: f.dx)
-            func pt(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
-                CGPoint(x: P.x + f.dx * a + t.dx * b, y: P.y + f.dy * a + t.dy * b)
-            }
-            let handle = [pt(-hT, -hT * 0.9), pt(-hT, hT * 0.9), pt(-hT - hL * 0.75, hT * 0.9), pt(-hT - hL * 0.75, -hT * 0.9)]
-            ctx.fill(polygon(handle), with: .color(Arcade.gray))
-            let blade = [pt(-hT, -hL), pt(hT, -hL), pt(hT, hL), pt(-hT, hL)]
-            ctx.fill(polygon(blade), with: .color(hitGlow[i] > 0.4 ? .white : players[i].color))
-            let face = [pt(hT * 0.2, -hL * 0.8), pt(hT, -hL * 0.8), pt(hT, hL * 0.8), pt(hT * 0.2, hL * 0.8)]
-            ctx.fill(polygon(face), with: .color(.white.opacity(0.35)))
+            let back = -forward(i)
+            let color = hitGlow[i] > 0.4 ? Color.white : players[i].color
+            let ancho = R * 0.34
+            let mango = [
+                CGPoint(x: P.x + back * R * 0.6, y: P.y - ancho / 2), CGPoint(x: P.x + back * R * 1.75, y: P.y - ancho / 2),
+                CGPoint(x: P.x + back * R * 1.75, y: P.y + ancho / 2), CGPoint(x: P.x + back * R * 0.6, y: P.y + ancho / 2),
+            ]
+            let mangoBorde = [
+                CGPoint(x: P.x + back * R * 0.6, y: P.y - ancho / 2 - borde), CGPoint(x: P.x + back * (R * 1.75 + borde), y: P.y - ancho / 2 - borde),
+                CGPoint(x: P.x + back * (R * 1.75 + borde), y: P.y + ancho / 2 + borde), CGPoint(x: P.x + back * R * 0.6, y: P.y + ancho / 2 + borde),
+            ]
+            ctx.fill(polygon(mangoBorde), with: .color(.black))
+            ctx.fill(polygon(mango), with: .color(color))
+            let c = toScreen(P)
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - R - borde, y: c.y - R - borde, width: (R + borde) * 2, height: (R + borde) * 2)), with: .color(.black))
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - R, y: c.y - R, width: R * 2, height: R * 2)), with: .color(color))
+            // Línea de la goma, cerca del mango.
+            let a = R * 0.55, half = sqrt(max(0, R * R - a * a))
+            var linea = Path()
+            linea.move(to: toScreen(CGPoint(x: P.x + back * a, y: P.y - half)))
+            linea.addLine(to: toScreen(CGPoint(x: P.x + back * a, y: P.y + half)))
+            ctx.stroke(linea, with: .color(.black), lineWidth: borde)
         }
 
         // Pelota con estela (morada si lleva mucho efecto).
@@ -568,6 +555,8 @@ final class TenisMesaEngine {
                 ctx.fill(Path(CGRect(x: s.x - rr, y: s.y - rr, width: rr * 2, height: rr * 2)), with: .color(trailColor))
             }
             let b = toScreen(ball)
+            let o = max(2, r * 0.3)
+            ctx.fill(Path(ellipseIn: CGRect(x: b.x - r - o, y: b.y - r - o, width: (r + o) * 2, height: (r + o) * 2)), with: .color(.black))
             ctx.fill(Path(ellipseIn: CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(.white))
         }
         fx.dibuja(ctx)
