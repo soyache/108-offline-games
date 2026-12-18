@@ -44,6 +44,7 @@ enum GameRegistry {
         SaltoPixelModule.definition,
         SerpienteModule.definition,
         SudokuModule.definition,
+        TrioPixelModule.definition,
         ViborasModule.definition,
     ]
 
