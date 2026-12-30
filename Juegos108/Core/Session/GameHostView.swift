@@ -75,6 +75,11 @@ private struct MesaDeJuego: View {
     @Environment(\.barraLateral) private var barraLateral
     @Environment(\.accessibilityReduceMotion) private var quieto
 
+    /// La barra del sistema no gira con la partida: si la app la gira por su cuenta, los botones van dentro del juego.
+    private var enBarra: Bool {
+        barraLateral && (!session.sePuedeGirar || Giro.shared.giroPropio == 0)
+    }
+
     var body: some View {
         ZStack {
             AppBackground()
@@ -86,6 +91,7 @@ private struct MesaDeJuego: View {
                     .rotationEffect(.degrees(session.giroDelTurno))
                     .animation(quieto ? nil : .linear(duration: 0.3), value: session.giroDelTurno)
                     .environment(\.giroDeMesa, giro)
+                    .environment(\.barraLateral, enBarra)
                     .frame(width: giro == 0 ? nil : proxy.size.height, height: giro == 0 ? nil : proxy.size.width)
                     .rotationEffect(.degrees(giro))
                     .frame(width: giro == 0 ? nil : proxy.size.width, height: giro == 0 ? nil : proxy.size.height)
@@ -93,7 +99,10 @@ private struct MesaDeJuego: View {
         }
         // La barra lateral viene con un margen arriba que la pantalla plegada no necesita.
         .ignoresSafeArea(.container, edges: barraLateral ? .top : [])
-        .barraDuo([AccionBarra(titulo: "Salir de la partida", simbolo: "xmark", corto: "Salir", accion: onExit)], lugar: .topBarLeading)
+        .barraDuo(
+            enBarra ? [AccionBarra(titulo: "Salir de la partida", simbolo: "xmark", corto: "Salir", accion: onExit)] : [],
+            lugar: .topBarLeading
+        )
     }
 
     private var mesa: some View {
@@ -104,7 +113,7 @@ private struct MesaDeJuego: View {
                 .transition(.opacity)
         }
         .overlay {
-            if session.isPlaying, !barraLateral {
+            if session.isPlaying, !enBarra {
                 GeometryReader { proxy in
                     closeButton
                         .position(GameHostView.closeButtonPosition(
